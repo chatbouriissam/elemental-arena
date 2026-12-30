@@ -9,10 +9,10 @@
 - [x] Step 6: Game engine, computer AI, battle log, console mode
 - [x] Step 7: Plain Java tests (`test/ArenaTest.java`) and 100-match simulation
 - [x] Step 8: Swing graphical interface
-- [ ] Step 9: Final documentation (`README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`)
+- [x] Step 9: Final documentation (`README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`)
 
 ## Current Step
-Step 8 complete (Swing UI implemented with faction choice, live cards, actions, battle log, restart). Compiling and committing next, then Step 9 (Documentation).
+All 9 steps complete! Project compiles cleanly, all 106 tests pass (including 100/100 simulated matches), and documentation matches code.
 
 ## Decisions Made
 - **Java version**: Java 17 (`javac 17.0.16`, verified by user).
