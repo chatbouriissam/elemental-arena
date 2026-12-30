@@ -6,13 +6,13 @@
 - [x] Step 3: Abstract Factory (`FactionFactory`, `FireFactory`, `IceFactory`)
 - [x] Step 4: State (`FighterState`, `NormalState`, `BurningState`, `FrozenState`)
 - [x] Step 5: Decorator (`FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator`)
-- [ ] Step 6: Game engine, computer AI, battle log, console mode
+- [x] Step 6: Game engine, computer AI, battle log, console mode
 - [ ] Step 7: Plain Java tests (`test/ArenaTest.java`) and 100-match simulation
 - [ ] Step 8: Swing graphical interface
 - [ ] Step 9: Final documentation (`README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`)
 
 ## Current Step
-Step 5 complete (Decorator pattern implemented). Compiling and committing next, then Step 6 (Game engine and console mode).
+Step 6 complete (BattleEngine, ComputerAI, ConsoleGame implemented). Compiling and committing next, then Step 7 (tests & simulation).
 
 ## Decisions Made
 - **Java version**: Java 17 (`javac 17.0.16`, verified by user).
