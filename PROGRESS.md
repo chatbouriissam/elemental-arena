@@ -12,7 +12,7 @@
 - [x] Step 9: Final documentation (`README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`)
 
 ## Current Step
-All 9 steps complete! Project compiles cleanly, all 106 tests pass (including 100/100 simulated matches), and documentation matches code.
+UI redesign complete: replaced panel/button Swing layout with full-screen Java2D animated battlefield (`ArenaCanvas`, `HeroRenderer`, `ElementalArenaFrame`). Tested, launched, and committed.
 
 ## Decisions Made
 - **Java version**: Java 17 (`javac 17.0.16`, verified by user).

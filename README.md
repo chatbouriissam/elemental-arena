@@ -36,7 +36,7 @@ src/arena/
   state/      FighterState, NormalState, BurningState, FrozenState
   decorator/  FighterDecorator, SharpWeaponDecorator, ShieldDecorator
   game/       BattleEngine, ComputerAI, ConsoleGame   (no Swing imports)
-  ui/         ElementalArenaFrame, FighterCardPanel   (Swing UI)
+  ui/         ElementalArenaFrame, ArenaCanvas, HeroRenderer   (Java2D full-screen UI)
 test/
   ArenaTest.java
 docs/

@@ -206,16 +206,23 @@ classDiagram
 
     namespace ui {
         class ElementalArenaFrame {
-            -engine BattleEngine
-            -computerAI ComputerAI
-            -computerTurnTimer Timer
-            -playerCards FighterCardPanel[]
-            -computerCards FighterCardPanel[]
             +main(args String[])$ void
         }
-        class FighterCardPanel {
-            -STATE_COLORS Map~String, Color~$
-            +update(fighter Combatant, selected boolean) void
+        class ArenaCanvas {
+            -screenMode ScreenMode
+            -inputPhase InputPhase
+            -engine BattleEngine
+            -computerAI ComputerAI
+            -activeAnim ActiveAnimation
+            -loopTimer Timer
+            #paintComponent(g0 Graphics) void
+        }
+        class HeroRenderer {
+            -STATUS_PAINTERS Map~String, StatusIconPainter~$
+            -STATUS_OVERLAYS Map~String, OverlayPainter~$
+            +drawHero(g Graphics2D, hero Combatant, cx double, footY double, scale double, ...)$ void
+            +drawOverheadHud(g Graphics2D, hero Combatant, cx double, topY double, scale double, ...)$ void
+            +drawActionIcon(g Graphics2D, type ActionType, faction Faction, ...)$ void
         }
     }
 
@@ -255,8 +262,9 @@ classDiagram
     ConsoleGame ..> BattleEngine : drives
     ConsoleGame ..> ComputerAI : uses
 
-    ElementalArenaFrame --> BattleEngine : drives
-    ElementalArenaFrame --> ComputerAI : uses
-    ElementalArenaFrame *-- "4" FighterCardPanel : displays
-    FighterCardPanel ..> Combatant : renders
+    ElementalArenaFrame *-- ArenaCanvas : hosts
+    ArenaCanvas --> BattleEngine : drives
+    ArenaCanvas --> ComputerAI : uses
+    ArenaCanvas ..> HeroRenderer : renders
+    HeroRenderer ..> Combatant : renders
 ```
