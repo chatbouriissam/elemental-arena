@@ -8,11 +8,11 @@
 - [x] Step 5: Decorator (`FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator`)
 - [x] Step 6: Game engine, computer AI, battle log, console mode
 - [x] Step 7: Plain Java tests (`test/ArenaTest.java`) and 100-match simulation
-- [ ] Step 8: Swing graphical interface
+- [x] Step 8: Swing graphical interface
 - [ ] Step 9: Final documentation (`README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`)
 
 ## Current Step
-Step 7 complete (test suite and 100-match simulation written). Compiling, running tests, and committing next, then Step 8 (Swing UI).
+Step 8 complete (Swing UI implemented with faction choice, live cards, actions, battle log, restart). Compiling and committing next, then Step 9 (Documentation).
 
 ## Decisions Made
 - **Java version**: Java 17 (`javac 17.0.16`, verified by user).
