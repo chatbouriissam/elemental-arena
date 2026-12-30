@@ -2,7 +2,7 @@
 
 ## Steps Status
 - [x] Step 1: Structure, `README.md`, `.gitignore`, `PROGRESS.md`, `git init`
-- [ ] Step 2: Model and Composite (`Combatant`, `Fighter`, `Team`)
+- [x] Step 2: Model and Composite (`Combatant`, `Fighter`, `Team`)
 - [ ] Step 3: Abstract Factory (`FactionFactory`, `FireFactory`, `IceFactory`)
 - [ ] Step 4: State (`FighterState`, `NormalState`, `BurningState`, `FrozenState`)
 - [ ] Step 5: Decorator (`FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator`)
@@ -12,7 +12,7 @@
 - [ ] Step 9: Final documentation (`README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`)
 
 ## Current Step
-Step 1 complete (initializing repository and committing). Next: Step 2.
+Step 2 complete (model and Composite implemented and compiled). Next: Step 3 (Abstract Factory).
 
 ## Decisions Made
 - **Java version**: Java 17 (`javac 17.0.16`, verified by user).
