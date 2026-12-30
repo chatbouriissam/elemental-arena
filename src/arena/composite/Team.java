@@ -257,7 +257,7 @@ public class Team implements Combatant {
             return false;
         }
         for (Combatant member : members) {
-            if (!member.hasUsedTeamAttack()) {
+            if (member.isAlive() && !member.hasUsedTeamAttack()) {
                 return false;
             }
         }
@@ -265,9 +265,29 @@ public class Team implements Combatant {
     }
 
     @Override
+    public int getTeamAttackCooldown() {
+        int minCooldown = Integer.MAX_VALUE;
+        for (Combatant member : members) {
+            if (member.isAlive()) {
+                minCooldown = Math.min(minCooldown, member.getTeamAttackCooldown());
+            }
+        }
+        return minCooldown == Integer.MAX_VALUE ? 0 : minCooldown;
+    }
+
+    @Override
     public void markTeamAttackUsed() {
         for (Combatant member : members) {
             member.markTeamAttackUsed();
+        }
+    }
+
+    @Override
+    public void tickTeamAttackCooldown() {
+        for (Combatant member : members) {
+            if (member.isAlive()) {
+                member.tickTeamAttackCooldown();
+            }
         }
     }
 

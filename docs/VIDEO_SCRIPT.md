@@ -13,10 +13,10 @@ Use this outline to present your project clearly, show a live match, and explain
 - **Run**: `java -cp out arena.ui.ElementalArenaFrame`
 - **Demonstrate**:
   1. Choose **Fire** (or **Ice**) in the startup dialog.
-  2. Equip **Sharp Weapon (+8 ATK)** on your Warrior and show the button disabling and ATK rising from 20 → 28.
+  2. Equip **Sharp Weapon (+8 ATK)** on your Warrior and show the button disabling and ATK rising from 30 → 38.
   3. Equip **Shield (-8 DMG)** on the *same* fighter to show both bonuses stacking.
   4. Use a **Single Attack** to trigger **Burning** (6 damage × 2 turns) or **Frozen** (skips next turn, then thaws with immunity).
-  5. Use a **Team Attack** once and show both enemies taking half damage (and no status effect).
+  5. Use **Storm (Team Attack)** and show both enemies taking half damage (no status effect) and the **2-turn recharge counter** appearing on the card (`READY IN 2 TURNS` → `1` → Ready).
   6. Point out the live **Battle Log** and the **Restart Match** button.
 
 ## 1:45 – 2:35 | Pattern 1: Composite
@@ -29,7 +29,7 @@ Use this outline to present your project clearly, show a live match, and explain
 ## 2:35 – 3:20 | Pattern 2: Abstract Factory
 - **Show**: `FactionFactory.java`, `FireFactory.java`, `IceFactory.java`, and `buildTeam(...)` in `BattleEngine.java`.
 - **Explain**:
-  - Each factory creates a matching family: Warrior (120 HP, 20 ATK), Mage (90 HP, 28 ATK), and their elemental weapons.
+  - Each factory creates a matching family: Warrior (80 HP, 30 ATK), Mage (60 HP, 38 ATK), and their elemental weapons.
   - `FireFactory` creates `Flame Sword` and `Pyre Staff`; `IceFactory` creates `Frost Axe` and `Glacier Wand`.
   - Guarantees no Fire fighter ever gets an Ice weapon, and adding a third faction is just adding a new factory class.
 
@@ -49,6 +49,6 @@ Use this outline to present your project clearly, show a live match, and explain
 
 ## 5:05 – 5:45 | Tests, Simulation & Closing
 - **Run**: `java -cp out ArenaTest`
-- **Show**: `106 passed, 0 failed` and the **100-match simulation** summary (`100 completed`, Fire vs Ice win rate, min/avg/max turns, skipped turns).
-- **Interesting observation to mention**: In 100 AI-vs-AI matches, Ice wins more often than Fire (69 vs 31) because Freeze denies a full turn whereas Shield completely blocks Burn's 6 damage ticks! That's a great real result from automated simulation.
+- **Show**: `100 completed`, Fire vs Ice win rate, min/avg/max turns (~12–13 average, right in the 10–15 turn sweet spot), skipped turns, plus the UI-driven match and resize-bounds checks.
+- **Interesting observation to mention**: In 100 AI-vs-AI matches, Ice wins more often than Fire because Freeze denies a full turn whereas Shield completely blocks Burn's 6 damage ticks! That's a great real result from automated simulation.
 - **Close**: Summarize how the four patterns work together cleanly with `docs/UML.md` visible on screen.

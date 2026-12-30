@@ -149,8 +149,10 @@ public class ArenaCanvas extends JPanel {
             }
 
             @Override
-            public void mouseClicked(MouseEvent e) {
-                handleClick(e.getX(), e.getY());
+            public void mousePressed(MouseEvent e) {
+                if (e.getButton() == MouseEvent.BUTTON1) {
+                    handleClick(e.getX(), e.getY());
+                }
             }
         };
         addMouseListener(mouse);
@@ -292,7 +294,7 @@ public class ArenaCanvas extends JPanel {
             }
         }
 
-        // Action animation progression.
+        // Action animation progression and unconditional state-machine safety guards.
         if (activeAnim != null) {
             activeAnim.elapsed += dt;
             if (!activeAnim.impactTriggered && activeAnim.elapsed >= activeAnim.duration * 0.42) {
@@ -303,11 +305,28 @@ public class ArenaCanvas extends JPanel {
                 activeAnim = null;
                 afterActionAnimationFinished();
             }
-        } else if (screenMode == ScreenMode.BATTLE && inputPhase == InputPhase.ENEMY_TURN) {
-            enemyDelayTimer -= dt;
-            if (enemyDelayTimer <= 0 && !engine.isGameOver() && !engine.isPlayerTurn()) {
-                GameAction aiAction = computerAI.chooseAction(engine);
-                executeAnimatedAction(aiAction, false);
+        } else if (screenMode == ScreenMode.BATTLE) {
+            if (engine.isGameOver()) {
+                screenMode = ScreenMode.GAME_OVER;
+            } else if (inputPhase == InputPhase.ENEMY_TURN) {
+                enemyDelayTimer -= dt;
+                if (enemyDelayTimer <= 0) {
+                    if (engine.isPlayerTurn()) {
+                        inputPhase = InputPhase.CHOOSE_HERO;
+                    } else if (!engine.getLegalActions().isEmpty()) {
+                        GameAction aiAction = computerAI.chooseAction(engine);
+                        executeAnimatedAction(aiAction, false);
+                    } else if (engine.isGameOver()) {
+                        screenMode = ScreenMode.GAME_OVER;
+                    }
+                }
+            } else if (!engine.isPlayerTurn()) {
+                // Recover if engine turn switched unexpectedly while in a player input phase.
+                selectedHeroIndex = -1;
+                inputPhase = InputPhase.ENEMY_TURN;
+                enemyDelayTimer = 0.45;
+            } else if (inputPhase == InputPhase.ANIMATING) {
+                inputPhase = InputPhase.CHOOSE_HERO;
             }
         }
 
@@ -587,6 +606,8 @@ public class ArenaCanvas extends JPanel {
         if (restartCornerBtn.contains(mx, my)) {
             screenMode = ScreenMode.START;
             activeAnim = null;
+            selectedHeroIndex = -1;
+            inputPhase = InputPhase.CHOOSE_HERO;
             return;
         }
 
@@ -659,42 +680,51 @@ public class ArenaCanvas extends JPanel {
     @Override
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
-        Graphics2D g = (Graphics2D) g0.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
         int w = getWidth();
         int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+
+        Graphics2D worldG = (Graphics2D) g0.create();
+        worldG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        worldG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
         double scale = computeScale(w, h);
 
-        // Apply subtle camera shake on impacts.
+        // Apply subtle camera shake strictly to the battlefield world, never to HUD buttons.
         if (shakeStrength > 0.2) {
             double sx = (random.nextDouble() - 0.5) * shakeStrength;
             double sy = (random.nextDouble() - 0.5) * shakeStrength;
-            g.translate(sx, sy);
+            worldG.translate(sx, sy);
         }
 
-        drawBackground(g, w, h);
-        drawGround(g, w, h);
-        drawAmbientParticles(g, w, h);
-        drawHeroes(g, w, h, scale);
-        drawActiveEffects(g, w, h, scale);
-        drawBurstParticles(g);
-        drawFloatingTexts(g);
+        drawBackground(worldG, w, h);
+        drawGround(worldG, w, h);
+        drawAmbientParticles(worldG, w, h);
+        drawHeroes(worldG, w, h, scale);
+        drawActiveEffects(worldG, w, h, scale);
+        drawBurstParticles(worldG);
+        drawFloatingTexts(worldG);
+        worldG.dispose();
+
+        Graphics2D hudG = (Graphics2D) g0.create();
+        hudG.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        hudG.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
         if (screenMode == ScreenMode.BATTLE) {
-            drawBannerAndEvent(g, w, scale);
-            drawRestartCornerButton(g, w, scale);
+            drawRestartCornerButton(hudG, w, scale);
+            drawBannerAndEvent(hudG, w, scale);
             if (inputPhase == InputPhase.CHOOSE_POWER && selectedHeroIndex >= 0) {
-                drawActionCards(g, w, h, scale);
+                drawActionCards(hudG, w, h, scale);
             }
         } else if (screenMode == ScreenMode.START) {
-            drawStartOverlay(g, w, h, scale);
+            drawStartOverlay(hudG, w, h, scale);
         } else if (screenMode == ScreenMode.GAME_OVER) {
-            drawGameOverOverlay(g, w, h, scale);
+            drawGameOverOverlay(hudG, w, h, scale);
         }
 
-        g.dispose();
+        hudG.dispose();
     }
 
     private void drawBackground(Graphics2D g, int w, int h) {
@@ -822,9 +852,9 @@ public class ArenaCanvas extends JPanel {
         HeroRenderer.drawHero(g, hero, drawX, drawY, scale * 1.15, isPlayerSide,
                 time, hovered, selected, isTarget, hitFlash, deathFade);
 
-        // Save click hitbox matching the full hero silhouette.
+        // Save click hitbox covering the hero silhouette AND its overhead name/HP bar.
         RoundRectangle2D box = new RoundRectangle2D.Double(
-                base.x - 82 * scale, base.y - 265 * scale, 164 * scale, 285 * scale, 24, 24);
+                base.x - 86 * scale, base.y - 315 * scale, 172 * scale, 335 * scale, 24, 24);
         if (isPlayerSide) {
             playerHitboxes[index] = box;
         } else {
@@ -922,10 +952,12 @@ public class ArenaCanvas extends JPanel {
                 break;
         }
 
-        double bannerW = 420 * scale;
-        double bannerH = 56 * scale;
+        double margin = Math.max(14, 22 * scale);
+        double maxBannerW = Math.max(220, w - (restartCornerBtn.getWidth() + margin * 2.5) * 2);
+        double bannerW = Math.min(420 * scale, maxBannerW);
+        double bannerH = 54 * scale;
         double bx = (w - bannerW) / 2;
-        double by = 22 * scale;
+        double by = Math.max(12, 20 * scale);
 
         g.setColor(new Color(14, 18, 28, 215));
         g.fill(new RoundRectangle2D.Double(bx, by, bannerW, bannerH, 28 * scale, 28 * scale));
@@ -964,19 +996,22 @@ public class ArenaCanvas extends JPanel {
         Combatant hero = engine.getPlayerTeam().getMember(selectedHeroIndex);
         boolean isFire = hero.getFaction() == Faction.FIRE;
 
+        int stormCd = hero.getTeamAttackCooldown();
         String[] descriptions = {
                 isFire ? "Full hit + burn" : "Full hit + freeze",
-                "Half hit to all (1x)",
-                "+8 attack power (1x)",
-                "-8 damage taken (1x)"
+                "Half hit to all",
+                "+8 attack power",
+                "-8 damage taken"
         };
 
-        double cardW = 198 * scale;
-        double cardH = 114 * scale;
-        double gap = 18 * scale;
+        double margin = Math.max(14, 20 * scale);
+        double gap = Math.max(10, 16 * scale);
+        double maxCardW = (w - margin * 2 - gap * 3) / 4.0;
+        double cardW = Math.min(204 * scale, maxCardW);
+        double cardH = Math.max(96, 114 * scale);
         double totalW = cardW * 4 + gap * 3;
-        double startX = (w - totalW) / 2;
-        double baseY = h - cardH - 26 * scale;
+        double startX = Math.max(margin, (w - totalW) / 2);
+        double baseY = Math.max(margin, h - cardH - Math.max(14, 24 * scale));
 
         for (int i = 0; i < 4; i++) {
             boolean allowed = engine.isActionAllowed(selectedHeroIndex, CARD_TYPES[i]);
@@ -1017,19 +1052,39 @@ public class ArenaCanvas extends JPanel {
             g.setComposite(AlphaComposite.SrcOver);
 
             if (!allowed) {
-                String stamp = (CARD_TYPES[i] == ActionType.TEAM_ATTACK) ? "USED" : "EQUIPPED";
-                g.setFont(new Font("SansSerif", Font.BOLD, Math.max(10, (int) (12 * scale))));
-                g.setColor(new Color(255, 168, 128, 220));
-                g.drawString(stamp, (int) (cx + 76 * scale), (int) (cy + 94 * scale));
+                String stamp = (CARD_TYPES[i] == ActionType.TEAM_ATTACK)
+                        ? ("READY IN " + stormCd + " TURN" + (stormCd == 1 ? "" : "S"))
+                        : "EQUIPPED";
+                g.setFont(new Font("SansSerif", Font.BOLD, Math.max(10, (int) (11 * scale))));
+                g.setColor(new Color(255, 200, 112, 240));
+                g.drawString(stamp, (int) (cx + 76 * scale), (int) (cy + 95 * scale));
+
+                if (CARD_TYPES[i] == ActionType.TEAM_ATTACK && stormCd > 0) {
+                    double br = 15 * scale;
+                    double bcx = cx + cardW - br - 8 * scale;
+                    double bcy = cy + br + 8 * scale;
+                    g.setColor(new Color(214, 118, 42));
+                    g.fill(new Ellipse2D.Double(bcx - br, bcy - br, br * 2, br * 2));
+                    g.setColor(Color.WHITE);
+                    g.setStroke(new BasicStroke(1.8f));
+                    g.draw(new Ellipse2D.Double(bcx - br, bcy - br, br * 2, br * 2));
+                    g.setFont(new Font("SansSerif", Font.BOLD, Math.max(12, (int) (15 * scale))));
+                    FontMetrics bfm = g.getFontMetrics();
+                    String num = String.valueOf(stormCd);
+                    g.drawString(num,
+                            (int) (bcx - bfm.stringWidth(num) / 2.0),
+                            (int) (bcy + (bfm.getAscent() - bfm.getDescent()) / 2.0));
+                }
             }
         }
     }
 
     private void drawRestartCornerButton(Graphics2D g, int w, double scale) {
-        double bw = 112 * scale;
-        double bh = 36 * scale;
-        double bx = w - bw - 22 * scale;
-        double by = 24 * scale;
+        double margin = Math.max(16, 24 * scale);
+        double bw = Math.max(94, 116 * scale);
+        double bh = Math.max(34, 38 * scale);
+        double bx = Math.max(margin, w - bw - margin);
+        double by = Math.max(14, 22 * scale);
         restartCornerBtn = new RoundRectangle2D.Double(bx, by, bw, bh, 18 * scale, 18 * scale);
 
         g.setColor(hoveredButtonId == 5 ? new Color(56, 68, 92, 235) : new Color(20, 26, 38, 195));
@@ -1076,11 +1131,12 @@ public class ArenaCanvas extends JPanel {
             g.drawString(lines[i], lx, (int) (h * 0.38 + i * 34 * scale));
         }
 
-        // Two bold faction choice buttons.
-        double bw = 250 * scale;
-        double bh = 74 * scale;
-        double gap = 36 * scale;
-        double by = h * 0.58;
+        // Two bold faction choice buttons clamped inside window bounds.
+        double margin = Math.max(16, 24 * scale);
+        double gap = Math.max(18, 36 * scale);
+        double bw = Math.min(250 * scale, (w - margin * 2 - gap) / 2.0);
+        double bh = Math.max(58, 74 * scale);
+        double by = Math.min(h - bh - margin, h * 0.58);
         startIceBtn = new RoundRectangle2D.Double(w / 2.0 - bw - gap / 2, by, bw, bh, 22 * scale, 22 * scale);
         startFireBtn = new RoundRectangle2D.Double(w / 2.0 + gap / 2, by, bw, bh, 22 * scale, 22 * scale);
 
@@ -1115,10 +1171,11 @@ public class ArenaCanvas extends JPanel {
         g.setColor(new Color(235, 240, 250));
         g.drawString(subtitle, (int) (w / 2.0 - sfm.stringWidth(subtitle) / 2.0), (int) (h * 0.45));
 
-        double bw = 230 * scale;
-        double bh = 66 * scale;
-        double gap = 28 * scale;
-        double by = h * 0.56;
+        double margin = Math.max(16, 24 * scale);
+        double gap = Math.max(16, 28 * scale);
+        double bw = Math.min(230 * scale, (w - margin * 2 - gap) / 2.0);
+        double bh = Math.max(54, 66 * scale);
+        double by = Math.min(h - bh - margin, h * 0.56);
         playAgainBtn = new RoundRectangle2D.Double(w / 2.0 - bw - gap / 2, by, bw, bh, 20 * scale, 20 * scale);
         switchFactionBtn = new RoundRectangle2D.Double(w / 2.0 + gap / 2, by, bw, bh, 20 * scale, 20 * scale);
 

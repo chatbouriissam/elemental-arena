@@ -82,7 +82,11 @@ public interface Combatant {
 
     boolean hasUsedTeamAttack();
 
+    int getTeamAttackCooldown();
+
     void markTeamAttackUsed();
+
+    void tickTeamAttackCooldown();
 
     String getBonusSummary();
 }

@@ -14,6 +14,8 @@ import java.util.List;
  * Leaf class of the Composite pattern representing a single fighter.
  */
 public class Fighter implements Combatant {
+    public static final int TEAM_ATTACK_COOLDOWN = 2;
+
     private final String name;
     private final Faction faction;
     private final FighterRole role;
@@ -21,7 +23,8 @@ public class Fighter implements Combatant {
     private final int maxHp;
     private int hp;
     private FighterState state;
-    private boolean usedTeamAttack;
+    private int teamAttackCooldown;
+    private boolean teamAttackUsedThisTurn;
     private boolean freezeImmune;
 
     public Fighter(String name, Faction faction, FighterRole role, Weapon weapon) {
@@ -32,7 +35,8 @@ public class Fighter implements Combatant {
         this.maxHp = role.getMaxHp();
         this.hp = role.getMaxHp();
         this.state = new NormalState();
-        this.usedTeamAttack = false;
+        this.teamAttackCooldown = 0;
+        this.teamAttackUsedThisTurn = false;
         this.freezeImmune = false;
     }
 
@@ -173,12 +177,27 @@ public class Fighter implements Combatant {
 
     @Override
     public boolean hasUsedTeamAttack() {
-        return usedTeamAttack;
+        return teamAttackCooldown > 0;
+    }
+
+    @Override
+    public int getTeamAttackCooldown() {
+        return teamAttackCooldown;
     }
 
     @Override
     public void markTeamAttackUsed() {
-        this.usedTeamAttack = true;
+        this.teamAttackCooldown = TEAM_ATTACK_COOLDOWN;
+        this.teamAttackUsedThisTurn = true;
+    }
+
+    @Override
+    public void tickTeamAttackCooldown() {
+        if (teamAttackUsedThisTurn) {
+            teamAttackUsedThisTurn = false;
+        } else if (teamAttackCooldown > 0) {
+            teamAttackCooldown--;
+        }
     }
 
     @Override

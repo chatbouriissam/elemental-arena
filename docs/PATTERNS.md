@@ -34,8 +34,8 @@ Each team needs a **consistent family** of objects: a Warrior, a Mage, and match
 ### Classes
 - **Abstract Factory**: `arena.factory.FactionFactory` (interface)
 - **Concrete Factories**:
-  - `arena.factory.FireFactory` → creates `Fire Warrior` (`Flame Sword`, 120 HP, 20 ATK) and `Fire Mage` (`Pyre Staff`, 90 HP, 28 ATK).
-  - `arena.factory.IceFactory` → creates `Ice Warrior` (`Frost Axe`, 120 HP, 20 ATK) and `Ice Mage` (`Glacier Wand`, 90 HP, 28 ATK).
+  - `arena.factory.FireFactory` → creates `Fire Warrior` (`Flame Sword`, 80 HP, 30 ATK) and `Fire Mage` (`Pyre Staff`, 60 HP, 38 ATK).
+  - `arena.factory.IceFactory` → creates `Ice Warrior` (`Frost Axe`, 80 HP, 30 ATK) and `Ice Mage` (`Glacier Wand`, 60 HP, 38 ATK).
 
 `BattleEngine.createFactory(Faction)` picks the matching factory once; `buildTeam(...)` only depends on `FactionFactory`.
 

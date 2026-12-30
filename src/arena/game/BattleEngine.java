@@ -123,7 +123,7 @@ public class BattleEngine {
             case SINGLE_ATTACK:
                 return getEnemyTeam().getLivingCount() > 0;
             case TEAM_ATTACK:
-                return !actor.hasUsedTeamAttack() && getEnemyTeam().getLivingCount() > 0;
+                return actor.getTeamAttackCooldown() == 0 && getEnemyTeam().getLivingCount() > 0;
             case SHARP_WEAPON:
                 return !actor.hasSharpWeapon();
             case SHIELD:
@@ -150,7 +150,7 @@ public class BattleEngine {
             for (int targetIndex : enemyLiving) {
                 actions.add(GameAction.singleAttack(i, targetIndex));
             }
-            if (!actor.hasUsedTeamAttack() && !enemyLiving.isEmpty()) {
+            if (actor.getTeamAttackCooldown() == 0 && !enemyLiving.isEmpty()) {
                 actions.add(GameAction.teamAttack(i));
             }
             if (!actor.hasSharpWeapon()) {
@@ -278,12 +278,18 @@ public class BattleEngine {
             for (String msg : active.onTurnEnd()) {
                 log(msg);
             }
+            active.tickTeamAttackCooldown();
 
             if (checkVictory()) {
                 return;
             }
             playerTurn = !playerTurn;
             turnNumber++;
+        }
+        // Extra safety: ensure the active team is never left permanently frozen.
+        if (!gameOver && !getActiveTeam().canAct()) {
+            getActiveTeam().onTurnEnd();
+            getActiveTeam().tickTeamAttackCooldown();
         }
     }
 
@@ -295,6 +301,7 @@ public class BattleEngine {
         for (String msg : active.onTurnEnd()) {
             log(msg);
         }
+        active.tickTeamAttackCooldown();
         if (checkVictory()) {
             return;
         }

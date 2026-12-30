@@ -77,10 +77,13 @@ classDiagram
             +hasSharpWeapon() boolean
             +hasShield() boolean
             +hasUsedTeamAttack() boolean
+            +getTeamAttackCooldown() int
             +markTeamAttackUsed() void
+            +tickTeamAttackCooldown() void
             +getBonusSummary() String
         }
         class Fighter {
+            +TEAM_ATTACK_COOLDOWN int$
             -name String
             -faction Faction
             -role FighterRole
@@ -88,10 +91,12 @@ classDiagram
             -maxHp int
             -hp int
             -state FighterState
-            -usedTeamAttack boolean
+            -teamAttackCooldown int
+            -teamAttackUsedThisTurn boolean
             -freezeImmune boolean
             +takeDamage(amount int) int
             +canAct() boolean
+            +tickTeamAttackCooldown() void
         }
         class Team {
             -name String
@@ -104,6 +109,8 @@ classDiagram
             +getLivingCount() int
             +getLivingIndices() List~Integer~
             +takeDamage(amount int) int
+            +getTeamAttackCooldown() int
+            +tickTeamAttackCooldown() void
         }
     }
 

@@ -12,10 +12,11 @@ public class ElementalArenaFrame extends JFrame {
     public ElementalArenaFrame() {
         super("Elemental Arena — Fire vs Ice");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(1024, 620));
+        setMinimumSize(new Dimension(820, 520));
+        setSize(1280, 720);
         setContentPane(new ArenaCanvas());
-        setExtendedState(JFrame.MAXIMIZED_BOTH);
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
     }
 
     public static void main(String[] args) {

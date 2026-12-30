@@ -4,8 +4,8 @@ package arena.model;
  * The two fighter roles available on each team, with their base stats.
  */
 public enum FighterRole {
-    WARRIOR("Warrior", 120, 20),
-    MAGE("Mage", 90, 28);
+    WARRIOR("Warrior", 80, 30),
+    MAGE("Mage", 60, 38);
 
     private final String displayName;
     private final int maxHp;

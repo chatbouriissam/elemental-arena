@@ -148,8 +148,18 @@ public abstract class FighterDecorator implements Combatant {
     }
 
     @Override
+    public int getTeamAttackCooldown() {
+        return wrapped.getTeamAttackCooldown();
+    }
+
+    @Override
     public void markTeamAttackUsed() {
         wrapped.markTeamAttackUsed();
+    }
+
+    @Override
+    public void tickTeamAttackCooldown() {
+        wrapped.tickTeamAttackCooldown();
     }
 
     @Override

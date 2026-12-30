@@ -5,18 +5,19 @@ A turn-based team battle game (**Fire** vs **Ice**) built in pure **Java 17+** w
 ## Game Rules
 - Choose **Fire** or **Ice**; the computer takes the opposing faction.
 - Each team has 2 fighters:
-  - **Warrior**: 120 HP, 20 ATK
-  - **Mage**: 90 HP, 28 ATK
+  - **Warrior**: 80 HP, 30 ATK
+  - **Mage**: 60 HP, 38 ATK
 - Teams alternate turns. On each turn, pick one living fighter that can act and choose one action:
-  - **Single Attack**: Deals full attack damage to one enemy and applies the attacker's elemental effect.
-  - **Team Attack**: Deals half attack damage (`ATK / 2`) to every living enemy via the `Combatant` Composite interface. Usable **once per match per fighter**. Does not apply Burn or Freeze.
-  - **Sharp Weapon (+8 ATK)**: Adds +8 attack to the fighter. Usable **once per fighter**.
+  - **Single Attack (Strike)**: Deals full attack damage to one enemy and applies the attacker's elemental effect.
+  - **Team Attack (Storm)**: Deals half attack damage (`ATK / 2`) to every living enemy via the `Combatant` Composite interface. Recharges after **2 of that team's turns** (remaining turns shown on the card; same rule for the computer). Does not apply Burn or Freeze.
+  - **Sharp Weapon (Sword, +8 ATK)**: Adds +8 attack to the fighter. Usable **once per fighter**.
   - **Shield (-8 DMG)**: Reduces incoming damage by 8 (minimum 0). Usable **once per fighter**.
 - Elemental effects (single attacks only):
   - **Fire** → **Burning**: target takes **6 damage** at the start of its team's next **2 turns**.
   - **Ice** → **Frozen**: target cannot act during its team's next turn. After thawing, it has temporary immunity and cannot be frozen again right away.
 - Each fighter holds **one state at a time** (`Normal`, `Burning`, or `Frozen`).
 - If no living fighter on a team can act, that team's turn is skipped (and frozen fighters thaw).
+- Matches typically last **10 to 15 turns** in total.
 - The first team with no living fighter loses.
 
 ## Design Patterns Used (Exactly Four)

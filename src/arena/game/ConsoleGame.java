@@ -65,8 +65,9 @@ public class ConsoleGame {
         while (true) {
             System.out.println("Actions for " + actor.getName() + ":");
             System.out.println("  1. Single Attack (" + actor.getAttack() + " DMG + element effect)");
-            System.out.println("  2. Team Attack (" + (actor.getAttack() / 2) + " DMG to all enemies)"
-                    + (actor.hasUsedTeamAttack() ? " [USED]" : ""));
+            int stormCd = actor.getTeamAttackCooldown();
+            String stormStatus = stormCd == 0 ? "" : " [Recharges in " + stormCd + " turn" + (stormCd == 1 ? "" : "s") + "]";
+            System.out.println("  2. Team Attack (" + (actor.getAttack() / 2) + " DMG to all enemies)" + stormStatus);
             System.out.println("  3. Sharp Weapon (+8 ATK)" + (actor.hasSharpWeapon() ? " [EQUIPPED]" : ""));
             System.out.println("  4. Shield (-8 DMG)" + (actor.hasShield() ? " [EQUIPPED]" : ""));
             System.out.print("Choose action (1-4): ");
