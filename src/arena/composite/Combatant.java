@@ -3,6 +3,7 @@ package arena.composite;
 import arena.model.Faction;
 import arena.model.FighterRole;
 import arena.model.Weapon;
+import arena.state.FighterState;
 
 import java.util.List;
 
@@ -41,13 +42,33 @@ public interface Combatant {
      */
     int takeDamage(int amount);
 
-    String applyBurn();
+    String applyBurn(Combatant self);
 
-    String applyFreeze();
+    String applyFreeze(Combatant self);
 
-    List<String> onTurnStart();
+    List<String> onTurnStart(Combatant self);
 
-    List<String> onTurnEnd();
+    List<String> onTurnEnd(Combatant self);
+
+    default String applyBurn() {
+        return applyBurn(this);
+    }
+
+    default String applyFreeze() {
+        return applyFreeze(this);
+    }
+
+    default List<String> onTurnStart() {
+        return onTurnStart(this);
+    }
+
+    default List<String> onTurnEnd() {
+        return onTurnEnd(this);
+    }
+
+    FighterState getState();
+
+    void setState(FighterState state);
 
     String getStateName();
 

@@ -3,7 +3,10 @@ package arena.composite;
 import arena.model.Faction;
 import arena.model.FighterRole;
 import arena.model.Weapon;
+import arena.state.FighterState;
+import arena.state.NormalState;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -17,6 +20,7 @@ public class Fighter implements Combatant {
     private final Weapon weapon;
     private final int maxHp;
     private int hp;
+    private FighterState state;
     private boolean usedTeamAttack;
     private boolean freezeImmune;
 
@@ -27,6 +31,7 @@ public class Fighter implements Combatant {
         this.weapon = weapon;
         this.maxHp = role.getMaxHp();
         this.hp = role.getMaxHp();
+        this.state = new NormalState();
         this.usedTeamAttack = false;
         this.freezeImmune = false;
     }
@@ -73,7 +78,7 @@ public class Fighter implements Combatant {
 
     @Override
     public boolean canAct() {
-        return isAlive();
+        return isAlive() && state.canAct();
     }
 
     @Override
@@ -88,28 +93,62 @@ public class Fighter implements Combatant {
     }
 
     @Override
-    public String applyBurn() {
-        return name + " cannot be burned yet (State pattern pending).";
+    public String applyBurn(Combatant self) {
+        if (!isAlive()) {
+            return "";
+        }
+        return state.applyBurn(self);
     }
 
     @Override
-    public String applyFreeze() {
-        return name + " cannot be frozen yet (State pattern pending).";
+    public String applyFreeze(Combatant self) {
+        if (!isAlive()) {
+            return "";
+        }
+        return state.applyFreeze(self);
     }
 
     @Override
-    public List<String> onTurnStart() {
-        return Collections.emptyList();
+    public List<String> onTurnStart(Combatant self) {
+        if (!isAlive()) {
+            return Collections.emptyList();
+        }
+        String msg = state.onTurnStart(self);
+        if (msg == null || msg.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> messages = new ArrayList<>();
+        messages.add(msg);
+        return messages;
     }
 
     @Override
-    public List<String> onTurnEnd() {
-        return Collections.emptyList();
+    public List<String> onTurnEnd(Combatant self) {
+        if (!isAlive()) {
+            return Collections.emptyList();
+        }
+        String msg = state.onTurnEnd(self);
+        if (msg == null || msg.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> messages = new ArrayList<>();
+        messages.add(msg);
+        return messages;
+    }
+
+    @Override
+    public FighterState getState() {
+        return state;
+    }
+
+    @Override
+    public void setState(FighterState state) {
+        this.state = state;
     }
 
     @Override
     public String getStateName() {
-        return "Normal";
+        return isAlive() ? state.getName() : "Defeated";
     }
 
     @Override

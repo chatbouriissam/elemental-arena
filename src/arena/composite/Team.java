@@ -3,6 +3,7 @@ package arena.composite;
 import arena.model.Faction;
 import arena.model.FighterRole;
 import arena.model.Weapon;
+import arena.state.FighterState;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -146,7 +147,7 @@ public class Team implements Combatant {
     }
 
     @Override
-    public String applyBurn() {
+    public String applyBurn(Combatant self) {
         List<String> messages = new ArrayList<>();
         for (Combatant member : members) {
             if (member.isAlive()) {
@@ -160,7 +161,7 @@ public class Team implements Combatant {
     }
 
     @Override
-    public String applyFreeze() {
+    public String applyFreeze(Combatant self) {
         List<String> messages = new ArrayList<>();
         for (Combatant member : members) {
             if (member.isAlive()) {
@@ -174,7 +175,7 @@ public class Team implements Combatant {
     }
 
     @Override
-    public List<String> onTurnStart() {
+    public List<String> onTurnStart(Combatant self) {
         List<String> messages = new ArrayList<>();
         for (Combatant member : members) {
             if (member.isAlive()) {
@@ -185,7 +186,7 @@ public class Team implements Combatant {
     }
 
     @Override
-    public List<String> onTurnEnd() {
+    public List<String> onTurnEnd(Combatant self) {
         List<String> messages = new ArrayList<>();
         for (Combatant member : members) {
             if (member.isAlive()) {
@@ -193,6 +194,16 @@ public class Team implements Combatant {
             }
         }
         return messages;
+    }
+
+    @Override
+    public FighterState getState() {
+        return null;
+    }
+
+    @Override
+    public void setState(FighterState state) {
+        // Teams aggregate multiple fighters and do not hold a single FighterState.
     }
 
     @Override
