@@ -6,8 +6,7 @@ import arena.composite.Team;
 import arena.decorator.SharpWeaponDecorator;
 import arena.decorator.ShieldDecorator;
 import arena.factory.FactionFactory;
-import arena.factory.FireFactory;
-import arena.factory.IceFactory;
+import arena.factory.FactionRegistry;
 import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.GameAction;
@@ -38,10 +37,7 @@ public class BattleEngine {
      * Returns the concrete Abstract Factory matching the requested faction.
      */
     public static FactionFactory createFactory(Faction faction) {
-        if (faction == Faction.FIRE) {
-            return new FireFactory();
-        }
-        return new IceFactory();
+        return FactionRegistry.getFactory(faction);
     }
 
     /**

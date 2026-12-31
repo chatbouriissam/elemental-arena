@@ -9,11 +9,16 @@ public class Weapon {
     private final String name;
     private final Faction faction;
     private final int baseAttack;
+    private final ElementalEffect elementalEffect;
 
-    public Weapon(String name, Faction faction, int baseAttack) {
+    public Weapon(String name, Faction faction, int baseAttack, ElementalEffect elementalEffect) {
+        if (elementalEffect == null) {
+            throw new IllegalArgumentException("Elemental effect cannot be null.");
+        }
         this.name = name;
         this.faction = faction;
         this.baseAttack = baseAttack;
+        this.elementalEffect = elementalEffect;
     }
 
     public String getName() {
@@ -28,11 +33,15 @@ public class Weapon {
         return baseAttack;
     }
 
+    public ElementalEffect getElementalEffect() {
+        return elementalEffect;
+    }
+
     /**
      * Applies this weapon's elemental effect after a single attack hits a target.
      */
     public String applySingleAttackEffect(Hero target) {
-        return faction.applyElementalEffect(target);
+        return elementalEffect.apply(target);
     }
 
     @Override

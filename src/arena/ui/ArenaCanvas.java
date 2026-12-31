@@ -6,6 +6,7 @@ import arena.game.BattleEngine;
 import arena.game.ComputerAI;
 import arena.model.ActionType;
 import arena.model.Faction;
+import arena.model.FactionTheme;
 import arena.model.GameAction;
 
 import javax.swing.JPanel;
@@ -51,7 +52,8 @@ public class ArenaCanvas extends JPanel {
 
     private static class AmbientParticle {
         double x, y, vx, vy, size, alpha;
-        boolean fireSide;
+        Color color;
+        boolean rising;
     }
 
     private static class BurstParticle {
@@ -213,12 +215,15 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void resetAmbientParticle(AmbientParticle p, boolean randomY) {
-        boolean fireOnLeft = playerFaction == Faction.FIRE;
-        p.fireSide = random.nextBoolean();
-        double minX = (p.fireSide == fireOnLeft) ? 0.0 : 0.46;
-        double maxX = (p.fireSide == fireOnLeft) ? 0.54 : 1.0;
+        boolean onLeft = random.nextBoolean();
+        Faction sideFaction = onLeft ? playerFaction : playerFaction.opposite();
+        FactionTheme theme = ThemeColors.themeOf(sideFaction);
+        double minX = onLeft ? 0.0 : 0.46;
+        double maxX = onLeft ? 0.54 : 1.0;
         p.x = minX + random.nextDouble() * (maxX - minX);
-        if (p.fireSide) {
+        p.color = ThemeColors.toColor(theme.ambientParticle());
+        p.rising = theme.risingParticles();
+        if (p.rising) {
             p.y = randomY ? random.nextDouble() : 0.96 + random.nextDouble() * 0.08;
             p.vx = (random.nextDouble() - 0.5) * 0.025;
             p.vy = -(0.04 + random.nextDouble() * 0.08);
@@ -426,8 +431,7 @@ public class ArenaCanvas extends JPanel {
         int w = getWidth();
         int h = getHeight();
         double scale = computeScale(w, h);
-        boolean fire = anim.faction == Faction.FIRE;
-        Color elemColor = fire ? new Color(255, 118, 42) : new Color(96, 214, 255);
+        Color elemColor = ThemeColors.toColor(ThemeColors.themeOf(anim.faction).accent());
 
         showEvent(anim.pendingEventMessage);
 
@@ -730,11 +734,12 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void drawBackground(Graphics2D g, int w, int h) {
-        boolean fireLeft = playerFaction == Faction.FIRE;
-        Color leftSkyTop = fireLeft ? new Color(68, 22, 22) : new Color(16, 38, 68);
-        Color rightSkyTop = fireLeft ? new Color(16, 38, 68) : new Color(68, 22, 22);
-        Color leftHorizon = fireLeft ? new Color(196, 78, 34) : new Color(46, 134, 186);
-        Color rightHorizon = fireLeft ? new Color(46, 134, 186) : new Color(196, 78, 34);
+        FactionTheme leftTheme = ThemeColors.themeOf(playerFaction);
+        FactionTheme rightTheme = ThemeColors.themeOf(playerFaction.opposite());
+        Color leftSkyTop = ThemeColors.toColor(leftTheme.skyTop());
+        Color rightSkyTop = ThemeColors.toColor(rightTheme.skyTop());
+        Color leftHorizon = ThemeColors.toColor(leftTheme.horizon());
+        Color rightHorizon = ThemeColors.toColor(rightTheme.horizon());
 
         // Upper split sky gradient.
         g.setPaint(new GradientPaint(0, 0, leftSkyTop, w, 0, rightSkyTop));
@@ -760,23 +765,21 @@ public class ArenaCanvas extends JPanel {
                 new int[]{0, 0, (int) (w * 0.14), (int) (w * 0.26), (int) (w * 0.40), (int) (w * 0.52), (int) (w * 0.56)},
                 new int[]{baseY, (int) (h * 0.36), (int) (h * 0.24), (int) (h * 0.42), (int) (h * 0.31), (int) (h * 0.54), baseY},
                 7);
-        g.setColor(fireLeft ? new Color(56, 20, 22, 220) : new Color(22, 54, 88, 220));
+        g.setColor(ThemeColors.toColor(leftTheme.mountain(), 220));
         g.fillPolygon(farLeft);
 
         Polygon farRight = new Polygon(
                 new int[]{w, w, (int) (w * 0.86), (int) (w * 0.74), (int) (w * 0.60), (int) (w * 0.48), (int) (w * 0.44)},
                 new int[]{baseY, (int) (h * 0.36), (int) (h * 0.24), (int) (h * 0.42), (int) (h * 0.31), (int) (h * 0.54), baseY},
                 7);
-        g.setColor(fireLeft ? new Color(22, 54, 88, 220) : new Color(56, 20, 22, 220));
+        g.setColor(ThemeColors.toColor(rightTheme.mountain(), 220));
         g.fillPolygon(farRight);
     }
 
     private void drawGround(Graphics2D g, int w, int h) {
         int horizonY = (int) (h * 0.65);
-        boolean fireLeft = playerFaction == Faction.FIRE;
-
-        Color leftGround = fireLeft ? new Color(62, 32, 28) : new Color(46, 76, 108);
-        Color rightGround = fireLeft ? new Color(46, 76, 108) : new Color(62, 32, 28);
+        Color leftGround = ThemeColors.toColor(ThemeColors.themeOf(playerFaction).ground());
+        Color rightGround = ThemeColors.toColor(ThemeColors.themeOf(playerFaction.opposite()).ground());
 
         g.setPaint(new GradientPaint(0, horizonY, leftGround, w, horizonY, rightGround));
         g.fillRect(0, horizonY, w, h - horizonY);
@@ -803,7 +806,7 @@ public class ArenaCanvas extends JPanel {
     private void drawAmbientParticles(Graphics2D g, int w, int h) {
         for (AmbientParticle p : ambientParticles) {
             int alpha = (int) (p.alpha * 255);
-            g.setColor(p.fireSide ? new Color(255, 168, 68, alpha) : new Color(220, 246, 255, alpha));
+            g.setColor(new Color(p.color.getRed(), p.color.getGreen(), p.color.getBlue(), alpha));
             g.fill(new Ellipse2D.Double(p.x * w, p.y * h, p.size, p.size));
         }
     }
@@ -873,8 +876,7 @@ public class ArenaCanvas extends JPanel {
             return;
         }
         double p = activeAnim.elapsed / activeAnim.duration;
-        boolean fire = activeAnim.faction == Faction.FIRE;
-        Color elem = fire ? new Color(255, 134, 48) : new Color(92, 214, 255);
+        Color elem = ThemeColors.toColor(ThemeColors.themeOf(activeAnim.faction).accent());
 
         if (activeAnim.type == ActionType.TEAM_ATTACK) {
             // Sweeping elemental storm wave across the enemy half of the battlefield.
@@ -938,7 +940,7 @@ public class ArenaCanvas extends JPanel {
                 break;
             case CHOOSE_POWER:
                 bannerText = "Choose a power";
-                accent = playerFaction == Faction.FIRE ? new Color(255, 134, 62) : new Color(96, 210, 255);
+                accent = ThemeColors.toColor(ThemeColors.themeOf(playerFaction).accent());
                 break;
             case CHOOSE_TARGET:
                 bannerText = "Choose your target";
@@ -996,11 +998,11 @@ public class ArenaCanvas extends JPanel {
 
     private void drawActionCards(Graphics2D g, int w, int h, double scale) {
         Hero hero = engine.getPlayerTeam().getMember(selectedHeroIndex);
-        boolean isFire = hero.getFaction() == Faction.FIRE;
+        FactionTheme theme = ThemeColors.themeOf(hero.getFaction());
 
         int stormCd = hero.getTeamAttackCooldown();
         String[] descriptions = {
-                isFire ? "Full hit + burn" : "Full hit + freeze",
+                theme.strikeDescription(),
                 "Half hit to all",
                 "+8 attack power",
                 "-8 damage taken"
@@ -1029,7 +1031,7 @@ public class ArenaCanvas extends JPanel {
             g.fill(cardHitboxes[i]);
 
             Color border = allowed
-                    ? (hovered ? new Color(255, 224, 118) : (isFire ? new Color(224, 102, 56) : new Color(76, 178, 238)))
+                    ? (hovered ? new Color(255, 224, 118) : ThemeColors.toColor(theme.cardBorder()))
                     : new Color(84, 90, 104);
             g.setColor(border);
             g.setStroke(new BasicStroke((float) ((hovered ? 3.5 : 2.2) * scale)));
@@ -1142,10 +1144,14 @@ public class ArenaCanvas extends JPanel {
         startIceBtn = new RoundRectangle2D.Double(w / 2.0 - bw - gap / 2, by, bw, bh, 22 * scale, 22 * scale);
         startFireBtn = new RoundRectangle2D.Double(w / 2.0 + gap / 2, by, bw, bh, 22 * scale, 22 * scale);
 
-        drawBigChoiceButton(g, startIceBtn, "Play as Ice", new Color(46, 146, 224),
-                new Color(172, 236, 255), hoveredButtonId == 1, scale);
-        drawBigChoiceButton(g, startFireBtn, "Play as Fire", new Color(216, 76, 36),
-                new Color(255, 204, 112), hoveredButtonId == 2, scale);
+        FactionTheme iceTheme = ThemeColors.themeOf(Faction.ICE);
+        FactionTheme fireTheme = ThemeColors.themeOf(Faction.FIRE);
+        drawBigChoiceButton(g, startIceBtn, iceTheme.startButtonLabel(),
+                ThemeColors.toColor(iceTheme.buttonBg()),
+                ThemeColors.toColor(iceTheme.buttonBorder()), hoveredButtonId == 1, scale);
+        drawBigChoiceButton(g, startFireBtn, fireTheme.startButtonLabel(),
+                ThemeColors.toColor(fireTheme.buttonBg()),
+                ThemeColors.toColor(fireTheme.buttonBorder()), hoveredButtonId == 2, scale);
     }
 
     private void drawGameOverOverlay(Graphics2D g, int w, int h, double scale) {
@@ -1181,8 +1187,9 @@ public class ArenaCanvas extends JPanel {
         playAgainBtn = new RoundRectangle2D.Double(w / 2.0 - bw - gap / 2, by, bw, bh, 20 * scale, 20 * scale);
         switchFactionBtn = new RoundRectangle2D.Double(w / 2.0 + gap / 2, by, bw, bh, 20 * scale, 20 * scale);
 
+        FactionTheme playerTheme = ThemeColors.themeOf(playerFaction);
         drawBigChoiceButton(g, playAgainBtn, "Play Again",
-                playerFaction == Faction.FIRE ? new Color(216, 76, 36) : new Color(46, 146, 224),
+                ThemeColors.toColor(playerTheme.buttonBg()),
                 new Color(255, 232, 160), hoveredButtonId == 3, scale);
         drawBigChoiceButton(g, switchFactionBtn, "Switch Faction",
                 new Color(58, 68, 88), new Color(210, 220, 236), hoveredButtonId == 4, scale);
