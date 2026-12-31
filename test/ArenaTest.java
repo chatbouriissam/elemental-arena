@@ -432,8 +432,30 @@ public class ArenaTest {
             startMatch.setAccessible(true);
             java.lang.reflect.Method tick = arena.ui.ArenaCanvas.class.getDeclaredMethod("tick");
             tick.setAccessible(true);
-            java.lang.reflect.Method handleClick = arena.ui.ArenaCanvas.class.getDeclaredMethod("handleClick", int.class, int.class);
+
+            java.lang.reflect.Field inputF = arena.ui.ArenaCanvas.class.getDeclaredField("input");
+            inputF.setAccessible(true);
+            Object inputObj = inputF.get(canvas);
+            java.lang.reflect.Method handleClick = inputObj.getClass().getDeclaredMethod("handleClick", int.class, int.class);
             handleClick.setAccessible(true);
+            java.lang.reflect.Field playerBoxesF = inputObj.getClass().getDeclaredField("playerHitboxes");
+            playerBoxesF.setAccessible(true);
+            java.lang.reflect.Field enemyBoxesF = inputObj.getClass().getDeclaredField("enemyHitboxes");
+            enemyBoxesF.setAccessible(true);
+
+            java.lang.reflect.Field hudF = arena.ui.ArenaCanvas.class.getDeclaredField("hud");
+            hudF.setAccessible(true);
+            Object hudObj = hudF.get(canvas);
+            java.lang.reflect.Field cardBoxesF = hudObj.getClass().getDeclaredField("cardHitboxes");
+            cardBoxesF.setAccessible(true);
+            java.lang.reflect.Field restartBtnF = hudObj.getClass().getDeclaredField("restartCornerBtn");
+            restartBtnF.setAccessible(true);
+
+            java.lang.reflect.Field overlaysF = arena.ui.ArenaCanvas.class.getDeclaredField("overlays");
+            overlaysF.setAccessible(true);
+            Object overlaysObj = overlaysF.get(canvas);
+            java.lang.reflect.Field playAgainBtnF = overlaysObj.getClass().getDeclaredField("playAgainBtn");
+            playAgainBtnF.setAccessible(true);
 
             java.lang.reflect.Field screenModeF = arena.ui.ArenaCanvas.class.getDeclaredField("screenMode");
             screenModeF.setAccessible(true);
@@ -441,16 +463,6 @@ public class ArenaTest {
             inputPhaseF.setAccessible(true);
             java.lang.reflect.Field engineF = arena.ui.ArenaCanvas.class.getDeclaredField("engine");
             engineF.setAccessible(true);
-            java.lang.reflect.Field playerBoxesF = arena.ui.ArenaCanvas.class.getDeclaredField("playerHitboxes");
-            playerBoxesF.setAccessible(true);
-            java.lang.reflect.Field enemyBoxesF = arena.ui.ArenaCanvas.class.getDeclaredField("enemyHitboxes");
-            enemyBoxesF.setAccessible(true);
-            java.lang.reflect.Field cardBoxesF = arena.ui.ArenaCanvas.class.getDeclaredField("cardHitboxes");
-            cardBoxesF.setAccessible(true);
-            java.lang.reflect.Field restartBtnF = arena.ui.ArenaCanvas.class.getDeclaredField("restartCornerBtn");
-            restartBtnF.setAccessible(true);
-            java.lang.reflect.Field playAgainBtnF = arena.ui.ArenaCanvas.class.getDeclaredField("playAgainBtn");
-            playAgainBtnF.setAccessible(true);
             java.lang.reflect.Field lastTickF = arena.ui.ArenaCanvas.class.getDeclaredField("lastTickNanos");
             lastTickF.setAccessible(true);
 
@@ -464,16 +476,16 @@ public class ArenaTest {
                 startMatch.invoke(canvas, Faction.ICE);
                 canvas.paint(g);
 
-                java.awt.geom.RoundRectangle2D restart = (java.awt.geom.RoundRectangle2D) restartBtnF.get(canvas);
+                java.awt.geom.RoundRectangle2D restart = (java.awt.geom.RoundRectangle2D) restartBtnF.get(hudObj);
                 check(restart.getX() >= 0 && restart.getMaxX() <= sz[0]
                                 && restart.getY() >= 0 && restart.getMaxY() <= sz[1],
                         "Restart button fully visible at " + sz[0] + "x" + sz[1]);
 
                 // Click hero 0 to display action cards and check all 4 cards stay inside bounds.
-                java.awt.geom.RoundRectangle2D pBox = ((java.awt.geom.RoundRectangle2D[]) playerBoxesF.get(canvas))[0];
-                handleClick.invoke(canvas, (int) pBox.getCenterX(), (int) pBox.getCenterY());
+                java.awt.geom.RoundRectangle2D pBox = ((java.awt.geom.RoundRectangle2D[]) playerBoxesF.get(inputObj))[0];
+                handleClick.invoke(inputObj, (int) pBox.getCenterX(), (int) pBox.getCenterY());
                 canvas.paint(g);
-                java.awt.geom.RoundRectangle2D[] cards = (java.awt.geom.RoundRectangle2D[]) cardBoxesF.get(canvas);
+                java.awt.geom.RoundRectangle2D[] cards = (java.awt.geom.RoundRectangle2D[]) cardBoxesF.get(hudObj);
                 for (int i = 0; i < 4; i++) {
                     check(cards[i].getX() >= 0 && cards[i].getMaxX() <= sz[0]
                                     && cards[i].getY() >= 0 && cards[i].getMaxY() <= sz[1],
@@ -505,8 +517,8 @@ public class ArenaTest {
                         canvas.paint(g);
                         uiCompleted++;
                         // Verify Play Again resets into a fresh BATTLE match.
-                        java.awt.geom.RoundRectangle2D pa = (java.awt.geom.RoundRectangle2D) playAgainBtnF.get(canvas);
-                        handleClick.invoke(canvas, (int) pa.getCenterX(), (int) pa.getCenterY());
+                        java.awt.geom.RoundRectangle2D pa = (java.awt.geom.RoundRectangle2D) playAgainBtnF.get(overlaysObj);
+                        handleClick.invoke(inputObj, (int) pa.getCenterX(), (int) pa.getCenterY());
                         checkEquals("BATTLE", screenModeF.get(canvas).toString(),
                                 "Play Again starts a fresh match (run " + m + ")");
                         break;
@@ -515,8 +527,8 @@ public class ArenaTest {
                     if ("CHOOSE_HERO".equals(inputPhaseF.get(canvas).toString())) {
                         BattleEngine eng = (BattleEngine) engineF.get(canvas);
                         GameAction action = uiDriverAI.chooseAction(eng);
-                        java.awt.geom.RoundRectangle2D pBox = ((java.awt.geom.RoundRectangle2D[]) playerBoxesF.get(canvas))[action.actorIndex()];
-                        handleClick.invoke(canvas, (int) pBox.getCenterX(), (int) pBox.getCenterY());
+                        java.awt.geom.RoundRectangle2D pBox = ((java.awt.geom.RoundRectangle2D[]) playerBoxesF.get(inputObj))[action.actorIndex()];
+                        handleClick.invoke(inputObj, (int) pBox.getCenterX(), (int) pBox.getCenterY());
                         canvas.paint(g);
 
                         int cardIndex = switch (action.type()) {
@@ -525,11 +537,11 @@ public class ArenaTest {
                             case SHARP_WEAPON -> 2;
                             case SHIELD -> 3;
                         };
-                        java.awt.geom.RoundRectangle2D cBox = ((java.awt.geom.RoundRectangle2D[]) cardBoxesF.get(canvas))[cardIndex];
-                        handleClick.invoke(canvas, (int) cBox.getCenterX(), (int) cBox.getCenterY());
+                        java.awt.geom.RoundRectangle2D cBox = ((java.awt.geom.RoundRectangle2D[]) cardBoxesF.get(hudObj))[cardIndex];
+                        handleClick.invoke(inputObj, (int) cBox.getCenterX(), (int) cBox.getCenterY());
                         if (action.type() == ActionType.SINGLE_ATTACK) {
-                            java.awt.geom.RoundRectangle2D eBox = ((java.awt.geom.RoundRectangle2D[]) enemyBoxesF.get(canvas))[action.targetIndex()];
-                            handleClick.invoke(canvas, (int) eBox.getCenterX(), (int) eBox.getCenterY());
+                            java.awt.geom.RoundRectangle2D eBox = ((java.awt.geom.RoundRectangle2D[]) enemyBoxesF.get(inputObj))[action.targetIndex()];
+                            handleClick.invoke(inputObj, (int) eBox.getCenterX(), (int) eBox.getCenterY());
                         }
                     }
                 }
