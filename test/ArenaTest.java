@@ -1,5 +1,6 @@
 import arena.composite.Combatant;
 import arena.composite.Fighter;
+import arena.composite.Hero;
 import arena.composite.Team;
 import arena.decorator.SharpWeaponDecorator;
 import arena.decorator.ShieldDecorator;
@@ -86,7 +87,7 @@ public class ArenaTest {
 
         Combatant composite = team;
         checkEquals(140, composite.getHp(), "Team combined HP (80 + 60)");
-        checkEquals(68, composite.getAttack(), "Team combined ATK (30 + 38)");
+        checkEquals(68, team.getTotalAttack(), "Team combined ATK (30 + 38)");
         check(composite.isAlive(), "Team should start alive");
         check(composite.canAct(), "Team should be able to act");
 
@@ -166,8 +167,8 @@ public class ArenaTest {
     }
 
     private static void testDecoratorStackingAndLimits() {
-        Combatant base = new FireFactory().createWarrior(); // 80 HP, 30 ATK
-        Combatant sharp = new SharpWeaponDecorator(base);
+        Hero base = new FireFactory().createWarrior(); // 80 HP, 30 ATK
+        Hero sharp = new SharpWeaponDecorator(base);
         checkEquals(38, sharp.getAttack(), "Sharp Weapon adds +8 ATK");
         check(sharp.hasSharpWeapon(), "Sharp Weapon flag is true");
         check(!sharp.hasShield(), "Shield flag is still false");
@@ -180,7 +181,7 @@ public class ArenaTest {
         }
         check(duplicateSharpBlocked, "Second Sharp Weapon on same fighter is rejected");
 
-        Combatant both = new ShieldDecorator(sharp);
+        Hero both = new ShieldDecorator(sharp);
         checkEquals(38, both.getAttack(), "Attack bonus remains after adding Shield");
         check(both.hasSharpWeapon(), "Sharp Weapon flag preserved under Shield");
         check(both.hasShield(), "Shield flag is true");
@@ -202,13 +203,13 @@ public class ArenaTest {
         check(duplicateShieldBlocked, "Second Shield on same fighter is rejected");
 
         // Verify reverse stacking order works identically.
-        Combatant reverse = new SharpWeaponDecorator(new ShieldDecorator(new IceFactory().createMage()));
+        Hero reverse = new SharpWeaponDecorator(new ShieldDecorator(new IceFactory().createMage()));
         checkEquals(46, reverse.getAttack(), "Reverse stacking: Mage ATK 38 + 8 = 46");
         checkEquals(12, reverse.takeDamage(20), "Reverse stacking: 20 - 8 = 12 DMG");
     }
 
     private static void testDecoratorSurvivesStateChangesAndDamage() {
-        Combatant fighter = new ShieldDecorator(new SharpWeaponDecorator(new FireFactory().createMage()));
+        Hero fighter = new ShieldDecorator(new SharpWeaponDecorator(new FireFactory().createMage()));
         checkEquals(46, fighter.getAttack(), "Initial decorated Mage ATK");
 
         fighter.takeDamage(20); // reduced to 12 -> 48 HP
@@ -226,7 +227,7 @@ public class ArenaTest {
     }
 
     private static void testShieldAbsorbsBurnThroughOuterDecorator() {
-        Combatant shielded = new ShieldDecorator(new IceFactory().createWarrior());
+        Hero shielded = new ShieldDecorator(new IceFactory().createWarrior());
         shielded.applyBurn();
         checkEquals("Burning", shielded.getStateName(), "Shielded fighter enters Burning state");
 
@@ -245,7 +246,7 @@ public class ArenaTest {
 
         // Fire Warrior single-attacks Ice Warrior (30 dmg + Burn).
         fireEngine.executeAction(GameAction.singleAttack(0, 0));
-        Combatant iceWarrior = fireEngine.getComputerTeam().getMember(0);
+        Hero iceWarrior = fireEngine.getComputerTeam().getMember(0);
         // At start of Ice's turn, Burn immediately ticks 6 damage!
         checkEquals(44, iceWarrior.getHp(), "Ice Warrior takes 30 hit + 6 burn tick at start of turn");
         checkEquals("Burning", iceWarrior.getStateName(), "Ice Warrior is Burning");
@@ -256,7 +257,7 @@ public class ArenaTest {
 
         // Ice Mage single-attacks Fire Warrior (38 dmg + Freeze).
         iceEngine.executeAction(GameAction.singleAttack(1, 0));
-        Combatant fireWarrior = iceEngine.getComputerTeam().getMember(0);
+        Hero fireWarrior = iceEngine.getComputerTeam().getMember(0);
         checkEquals(42, fireWarrior.getHp(), "Fire Warrior takes 38 damage from Ice Mage");
         checkEquals("Frozen", fireWarrior.getStateName(), "Fire Warrior is Frozen on Fire's turn");
         check(!fireWarrior.canAct(), "Frozen Fire Warrior cannot act");
@@ -267,8 +268,8 @@ public class ArenaTest {
         // Fire Mage (38 ATK) uses team attack -> 19 dmg each, no burn, 2-turn recharge.
         engine.executeAction(GameAction.teamAttack(1)); // Turn 1 (Player)
 
-        Combatant iceWarrior = engine.getComputerTeam().getMember(0);
-        Combatant iceMage = engine.getComputerTeam().getMember(1);
+        Hero iceWarrior = engine.getComputerTeam().getMember(0);
+        Hero iceMage = engine.getComputerTeam().getMember(1);
         checkEquals(61, iceWarrior.getHp(), "Ice Warrior takes half Mage ATK (19)");
         checkEquals(41, iceMage.getHp(), "Ice Mage takes half Mage ATK (19)");
         checkEquals("Normal", iceWarrior.getStateName(), "Team attack does not burn Ice Warrior");
@@ -318,7 +319,7 @@ public class ArenaTest {
         check(engine.isActionAllowed(0, ActionType.SHIELD), "Can still stack Shield on same fighter");
 
         engine.executeAction(GameAction.shield(0));      // Player turn 3
-        Combatant playerWarrior = engine.getPlayerTeam().getMember(0);
+        Hero playerWarrior = engine.getPlayerTeam().getMember(0);
         check(playerWarrior.hasSharpWeapon() && playerWarrior.hasShield(), "Both bonuses equipped");
         checkEquals(38, playerWarrior.getAttack(), "Decorated Warrior has 38 ATK in BattleEngine");
         check(!engine.isActionAllowed(0, ActionType.SHIELD), "Cannot equip Shield twice");

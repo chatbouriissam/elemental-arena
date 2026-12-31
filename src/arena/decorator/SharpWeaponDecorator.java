@@ -1,6 +1,6 @@
 package arena.decorator;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * Concrete decorator that increases a fighter's attack power by +8.
@@ -9,7 +9,7 @@ import arena.composite.Combatant;
 public class SharpWeaponDecorator extends FighterDecorator {
     public static final int ATTACK_BONUS = 8;
 
-    public SharpWeaponDecorator(Combatant wrapped) {
+    public SharpWeaponDecorator(Hero wrapped) {
         super(wrapped);
         if (wrapped.hasSharpWeapon()) {
             throw new IllegalStateException(wrapped.getName() + " already has a Sharp Weapon.");

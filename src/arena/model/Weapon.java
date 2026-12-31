@@ -1,6 +1,6 @@
 package arena.model;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * Represents an elemental weapon created by a faction factory.
@@ -31,7 +31,7 @@ public class Weapon {
     /**
      * Applies this weapon's elemental effect after a single attack hits a target.
      */
-    public String applySingleAttackEffect(Combatant target) {
+    public String applySingleAttackEffect(Hero target) {
         return faction.applyElementalEffect(target);
     }
 

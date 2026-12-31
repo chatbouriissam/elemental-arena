@@ -1,6 +1,6 @@
 package arena.game;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.composite.Team;
 import arena.model.ActionType;
 import arena.model.Faction;
@@ -86,7 +86,7 @@ public class ConsoleGame {
         if (actorIndex == null) {
             return null;
         }
-        Combatant actor = playerTeam.getMember(actorIndex);
+        Hero actor = playerTeam.getMember(actorIndex);
 
         while (true) {
             System.out.println("Actions for " + actor.getName() + ":");
@@ -126,7 +126,7 @@ public class ConsoleGame {
         while (true) {
             System.out.println("Choose a fighter:");
             for (int i = 0; i < team.size(); i++) {
-                Combatant member = team.getMember(i);
+                Hero member = team.getMember(i);
                 String status = member.isAlive()
                         ? (member.canAct() ? "Ready" : member.getStateName() + " - cannot act")
                         : "Defeated";
@@ -140,7 +140,7 @@ public class ConsoleGame {
             try {
                 int index = Integer.parseInt(input) - 1;
                 if (index >= 0 && index < team.size()) {
-                    Combatant member = team.getMember(index);
+                    Hero member = team.getMember(index);
                     if (member.isAlive() && member.canAct()) {
                         return index;
                     }
@@ -156,7 +156,7 @@ public class ConsoleGame {
         while (true) {
             System.out.println("Choose an enemy target:");
             for (int i = 0; i < enemyTeam.size(); i++) {
-                Combatant member = enemyTeam.getMember(i);
+                Hero member = enemyTeam.getMember(i);
                 if (member.isAlive()) {
                     System.out.println("  " + (i + 1) + ". " + member.getName()
                             + " (" + member.getHp() + "/" + member.getMaxHp() + " HP)");
@@ -187,9 +187,9 @@ public class ConsoleGame {
     }
 
     private static void printTeam(Team team) {
-        System.out.println(team.getName() + " [" + team.getStateName() + "]");
+        System.out.println(team.getName() + " [" + team.getLivingSummary() + "]");
         for (int i = 0; i < team.size(); i++) {
-            Combatant m = team.getMember(i);
+            Hero m = team.getMember(i);
             System.out.println("  - " + m.getName() + ": " + m.getHp() + "/" + m.getMaxHp()
                     + " HP | " + m.getAttack() + " ATK | State: " + m.getStateName()
                     + " | Bonuses: " + m.getBonusSummary());

@@ -1,6 +1,6 @@
 package arena.decorator;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * Concrete decorator that reduces incoming damage by 8 (minimum 0).
@@ -9,7 +9,7 @@ import arena.composite.Combatant;
 public class ShieldDecorator extends FighterDecorator {
     public static final int DAMAGE_REDUCTION = 8;
 
-    public ShieldDecorator(Combatant wrapped) {
+    public ShieldDecorator(Hero wrapped) {
         super(wrapped);
         if (wrapped.hasShield()) {
             throw new IllegalStateException(wrapped.getName() + " already has a Shield.");

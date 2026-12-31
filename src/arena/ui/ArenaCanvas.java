@@ -1,6 +1,6 @@
 package arena.ui;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.composite.Team;
 import arena.game.BattleEngine;
 import arena.game.ComputerAI;
@@ -335,7 +335,7 @@ public class ArenaCanvas extends JPanel {
 
     private void executeAnimatedAction(GameAction action, boolean isPlayerActor) {
         Team actorTeam = isPlayerActor ? engine.getPlayerTeam() : engine.getComputerTeam();
-        Combatant actor = actorTeam.getMember(action.actorIndex());
+        Hero actor = actorTeam.getMember(action.actorIndex());
 
         ActiveAnimation anim = new ActiveAnimation();
         anim.isPlayerActor = isPlayerActor;
@@ -395,7 +395,7 @@ public class ArenaCanvas extends JPanel {
 
         switch (action.type()) {
             case SINGLE_ATTACK: {
-                Combatant target = targetTeam.getMember(action.targetIndex());
+                Hero target = targetTeam.getMember(action.targetIndex());
                 int dmg = Math.max(0, prevHp[action.targetIndex()] - target.getHp());
                 if (!target.isAlive()) {
                     return actorName + " defeated " + targetName + "!";
@@ -557,7 +557,7 @@ public class ArenaCanvas extends JPanel {
 
         if (inputPhase == InputPhase.CHOOSE_HERO || inputPhase == InputPhase.CHOOSE_POWER) {
             for (int i = 0; i < 2; i++) {
-                Combatant h = engine.getPlayerTeam().getMember(i);
+                Hero h = engine.getPlayerTeam().getMember(i);
                 if (h.isAlive() && h.canAct() && playerHitboxes[i] != null && playerHitboxes[i].contains(mx, my)) {
                     hoveredPlayerHero = i;
                 }
@@ -573,7 +573,7 @@ public class ArenaCanvas extends JPanel {
         }
         if (inputPhase == InputPhase.CHOOSE_TARGET) {
             for (int i = 0; i < 2; i++) {
-                Combatant e = engine.getComputerTeam().getMember(i);
+                Hero e = engine.getComputerTeam().getMember(i);
                 if (e.isAlive() && enemyHitboxes[i] != null && enemyHitboxes[i].contains(mx, my)) {
                     hoveredEnemyHero = i;
                 }
@@ -613,7 +613,7 @@ public class ArenaCanvas extends JPanel {
 
         if (inputPhase == InputPhase.CHOOSE_HERO) {
             for (int i = 0; i < 2; i++) {
-                Combatant h = engine.getPlayerTeam().getMember(i);
+                Hero h = engine.getPlayerTeam().getMember(i);
                 if (h.isAlive() && h.canAct() && playerHitboxes[i] != null && playerHitboxes[i].contains(mx, my)) {
                     selectedHeroIndex = i;
                     inputPhase = InputPhase.CHOOSE_POWER;
@@ -636,7 +636,7 @@ public class ArenaCanvas extends JPanel {
             }
             // Allow switching to the other ready hero directly by clicking them.
             for (int i = 0; i < 2; i++) {
-                Combatant h = engine.getPlayerTeam().getMember(i);
+                Hero h = engine.getPlayerTeam().getMember(i);
                 if (h.isAlive() && h.canAct() && playerHitboxes[i] != null && playerHitboxes[i].contains(mx, my)) {
                     selectedHeroIndex = i;
                     return;
@@ -647,7 +647,7 @@ public class ArenaCanvas extends JPanel {
             inputPhase = InputPhase.CHOOSE_HERO;
         } else if (inputPhase == InputPhase.CHOOSE_TARGET) {
             for (int i = 0; i < 2; i++) {
-                Combatant e = engine.getComputerTeam().getMember(i);
+                Hero e = engine.getComputerTeam().getMember(i);
                 if (e.isAlive() && enemyHitboxes[i] != null && enemyHitboxes[i].contains(mx, my)) {
                     executeAnimatedAction(GameAction.singleAttack(selectedHeroIndex, i), true);
                     return;
@@ -821,7 +821,7 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void drawSingleHeroSlot(Graphics2D g, int w, int h, double scale,
-                                    boolean isPlayerSide, int index, Combatant hero) {
+                                    boolean isPlayerSide, int index, Hero hero) {
         Point2D.Double base = getHeroCenter(w, h, isPlayerSide, index);
         double drawX = base.x;
         double drawY = base.y;
@@ -995,7 +995,7 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void drawActionCards(Graphics2D g, int w, int h, double scale) {
-        Combatant hero = engine.getPlayerTeam().getMember(selectedHeroIndex);
+        Hero hero = engine.getPlayerTeam().getMember(selectedHeroIndex);
         boolean isFire = hero.getFaction() == Faction.FIRE;
 
         int stormCd = hero.getTeamAttackCooldown();

@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Leaf class of the Composite pattern representing a single fighter.
  */
-public class Fighter implements Combatant {
+public class Fighter implements Hero {
     public static final int TEAM_ATTACK_COOLDOWN = 2;
 
     private final String name;
@@ -97,7 +97,7 @@ public class Fighter implements Combatant {
     }
 
     @Override
-    public String applyBurn(Combatant self) {
+    public String applyBurn(Hero self) {
         if (!isAlive()) {
             return "";
         }
@@ -105,7 +105,7 @@ public class Fighter implements Combatant {
     }
 
     @Override
-    public String applyFreeze(Combatant self) {
+    public String applyFreeze(Hero self) {
         if (!isAlive()) {
             return "";
         }
@@ -113,7 +113,17 @@ public class Fighter implements Combatant {
     }
 
     @Override
-    public List<String> onTurnStart(Combatant self) {
+    public List<String> onTurnStart() {
+        return onTurnStart(this);
+    }
+
+    @Override
+    public List<String> onTurnEnd() {
+        return onTurnEnd(this);
+    }
+
+    @Override
+    public List<String> onTurnStart(Hero self) {
         if (!isAlive()) {
             return Collections.emptyList();
         }
@@ -127,7 +137,7 @@ public class Fighter implements Combatant {
     }
 
     @Override
-    public List<String> onTurnEnd(Combatant self) {
+    public List<String> onTurnEnd(Hero self) {
         if (!isAlive()) {
             return Collections.emptyList();
         }
@@ -173,11 +183,6 @@ public class Fighter implements Combatant {
     @Override
     public boolean hasShield() {
         return false;
-    }
-
-    @Override
-    public boolean hasUsedTeamAttack() {
-        return teamAttackCooldown > 0;
     }
 
     @Override

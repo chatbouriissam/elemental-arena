@@ -1,6 +1,6 @@
 package arena.game;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.composite.Team;
 import arena.model.ActionType;
 import arena.model.GameAction;
@@ -36,8 +36,8 @@ public class ComputerAI {
         // Look for an immediate knockout using a single attack.
         for (GameAction action : legalActions) {
             if (action.type() == ActionType.SINGLE_ATTACK) {
-                Combatant actor = active.getMember(action.actorIndex());
-                Combatant target = enemy.getMember(action.targetIndex());
+                Hero actor = active.getMember(action.actorIndex());
+                Hero target = enemy.getMember(action.targetIndex());
                 int estimatedDamage = actor.getAttack() - (target.hasShield() ? 8 : 0);
                 if (estimatedDamage >= target.getHp()) {
                     return action;

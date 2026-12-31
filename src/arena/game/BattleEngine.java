@@ -1,6 +1,7 @@
 package arena.game;
 
 import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.composite.Team;
 import arena.decorator.SharpWeaponDecorator;
 import arena.decorator.ShieldDecorator;
@@ -115,7 +116,7 @@ public class BattleEngine {
         if (actorIndex < 0 || actorIndex >= active.size()) {
             return false;
         }
-        Combatant actor = active.getMember(actorIndex);
+        Hero actor = active.getMember(actorIndex);
         if (!actor.isAlive() || !actor.canAct()) {
             return false;
         }
@@ -169,7 +170,7 @@ public class BattleEngine {
 
         Team active = getActiveTeam();
         Team enemy = getEnemyTeam();
-        Combatant actor = active.getMember(action.actorIndex());
+        Hero actor = active.getMember(action.actorIndex());
 
         switch (action.type()) {
             case SINGLE_ATTACK:
@@ -180,12 +181,12 @@ public class BattleEngine {
                 break;
             case SHARP_WEAPON:
                 active.replaceMember(action.actorIndex(), new SharpWeaponDecorator(actor));
-                Combatant sharpened = active.getMember(action.actorIndex());
+                Hero sharpened = active.getMember(action.actorIndex());
                 log(sharpened.getName() + " equips Sharp Weapon! Attack is now " + sharpened.getAttack() + ".");
                 break;
             case SHIELD:
                 active.replaceMember(action.actorIndex(), new ShieldDecorator(actor));
-                Combatant shielded = active.getMember(action.actorIndex());
+                Hero shielded = active.getMember(action.actorIndex());
                 log(shielded.getName() + " equips Shield! Incoming damage reduced by "
                         + ShieldDecorator.DAMAGE_REDUCTION + ".");
                 break;
@@ -194,11 +195,11 @@ public class BattleEngine {
         finishCurrentTurn();
     }
 
-    private void performSingleAttack(Combatant actor, Team enemy, int targetIndex) {
+    private void performSingleAttack(Hero actor, Team enemy, int targetIndex) {
         if (targetIndex < 0 || targetIndex >= enemy.size()) {
             throw new IllegalArgumentException("Invalid target index: " + targetIndex);
         }
-        Combatant target = enemy.getMember(targetIndex);
+        Hero target = enemy.getMember(targetIndex);
         if (!target.isAlive()) {
             throw new IllegalArgumentException("Target " + target.getName() + " is already defeated.");
         }
@@ -218,13 +219,13 @@ public class BattleEngine {
         }
     }
 
-    private void performTeamAttack(Combatant actor, Team enemy) {
+    private void performTeamAttack(Hero actor, Team enemy) {
         int halfDamage = actor.getAttack() / 2;
         actor.markTeamAttackUsed();
 
         // Snapshot living enemies solely to report any newly defeated fighters in the log.
-        List<Combatant> previouslyLiving = new ArrayList<>();
-        for (Combatant member : enemy.getMembers()) {
+        List<Hero> previouslyLiving = new ArrayList<>();
+        for (Hero member : enemy.getMembers()) {
             if (member.isAlive()) {
                 previouslyLiving.add(member);
             }
@@ -237,7 +238,7 @@ public class BattleEngine {
         log(actor.getName() + " unleashes a Team Attack for " + halfDamage
                 + " raw damage per enemy (" + totalActualDamage + " total damage dealt).");
 
-        for (Combatant member : previouslyLiving) {
+        for (Hero member : previouslyLiving) {
             if (!member.isAlive()) {
                 log(member.getName() + " is defeated!");
             }

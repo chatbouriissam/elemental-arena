@@ -1,6 +1,6 @@
 package arena.state;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * State interface of the State pattern.
@@ -20,23 +20,23 @@ public interface FighterState {
      * @param self outermost Combatant reference (preserving any decorators)
      * @return a battle log message, or an empty string if nothing happened
      */
-    String onTurnStart(Combatant self);
+    String onTurnStart(Hero self);
 
     /**
      * Triggered at the end of the fighter's team's turn.
      *
-     * @param self outermost Combatant reference (preserving any decorators)
+     * @param self outermost Hero reference (preserving any decorators)
      * @return a battle log message, or an empty string if nothing happened
      */
-    String onTurnEnd(Combatant self);
+    String onTurnEnd(Hero self);
 
     /**
      * Triggered when hit by a single Fire attack.
      */
-    String applyBurn(Combatant self);
+    String applyBurn(Hero self);
 
     /**
      * Triggered when hit by a single Ice attack.
      */
-    String applyFreeze(Combatant self);
+    String applyFreeze(Hero self);
 }

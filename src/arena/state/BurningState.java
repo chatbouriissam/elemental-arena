@@ -1,6 +1,6 @@
 package arena.state;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * Burning state: deals 6 damage at the start of the fighter's team's next 2 turns.
@@ -31,7 +31,7 @@ public class BurningState implements FighterState {
     }
 
     @Override
-    public String onTurnStart(Combatant self) {
+    public String onTurnStart(Hero self) {
         int actualDamage = self.takeDamage(BURN_DAMAGE);
         remainingTurns--;
 
@@ -47,7 +47,7 @@ public class BurningState implements FighterState {
     }
 
     @Override
-    public String onTurnEnd(Combatant self) {
+    public String onTurnEnd(Hero self) {
         if (self.isFreezeImmune()) {
             self.setFreezeImmune(false);
         }
@@ -55,13 +55,13 @@ public class BurningState implements FighterState {
     }
 
     @Override
-    public String applyBurn(Combatant self) {
+    public String applyBurn(Hero self) {
         self.setState(new BurningState());
         return self.getName() + "'s burn is refreshed (2 turns).";
     }
 
     @Override
-    public String applyFreeze(Combatant self) {
+    public String applyFreeze(Hero self) {
         if (self.isFreezeImmune()) {
             return self.getName() + " resists freezing right after thawing!";
         }

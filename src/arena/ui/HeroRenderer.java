@@ -1,6 +1,6 @@
 package arena.ui;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.FighterRole;
@@ -55,7 +55,7 @@ public final class HeroRenderer {
      *
      * @param facingRight true for left-side player heroes, false for right-side enemies
      */
-    public static void drawHero(Graphics2D g, Combatant hero, double cx, double footY,
+    public static void drawHero(Graphics2D g, Hero hero, double cx, double footY,
                                 double scale, boolean facingRight, double time,
                                 boolean hovered, boolean selected, boolean isTarget,
                                 float hitFlash, float deathFade) {
@@ -535,7 +535,7 @@ public final class HeroRenderer {
     /**
      * Draws ONLY the hero's name, health bar, and status icon above the character.
      */
-    public static void drawOverheadHud(Graphics2D g, Combatant hero, double cx, double topY,
+    public static void drawOverheadHud(Graphics2D g, Hero hero, double cx, double topY,
                                        double scale, double displayedHp, double time) {
         double barW = 142 * scale;
         double barH = 16 * scale;

@@ -1,6 +1,6 @@
 package arena.model;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * The two opposing factions in Elemental Arena.
@@ -9,13 +9,13 @@ import arena.composite.Combatant;
 public enum Faction {
     FIRE("Fire") {
         @Override
-        public String applyElementalEffect(Combatant target) {
+        public String applyElementalEffect(Hero target) {
             return target.applyBurn();
         }
     },
     ICE("Ice") {
         @Override
-        public String applyElementalEffect(Combatant target) {
+        public String applyElementalEffect(Hero target) {
             return target.applyFreeze();
         }
     };
@@ -40,7 +40,7 @@ public enum Faction {
      * @param target the attacked combatant
      * @return a human-readable battle log message describing the effect
      */
-    public abstract String applyElementalEffect(Combatant target);
+    public abstract String applyElementalEffect(Hero target);
 
     @Override
     public String toString() {
