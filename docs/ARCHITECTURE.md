@@ -1,0 +1,226 @@
+# Elemental Arena — Architecture Guide
+
+## Layers and Responsibilities
+
+| Package | Responsibility | Depends On | Swing / AWT? |
+| :--- | :--- | :--- | :---: |
+| `arena.model` | Immutable value types and core contracts: `Faction`, `FighterRole`, `Weapon`, `ActionType`, `GameAction`, `ElementalEffect`, `FactionTheme`. | `arena.composite.Hero` (signature only for `Weapon` / `ElementalEffect`) | No |
+| `arena.composite` | Component hierarchy: `Combatant` (shared), `Hero` (individual), `Fighter` (leaf), `Team` (composite). | `arena.model`, `arena.state` | No |
+| `arena.state` | Fighter condition state machine: `FighterState`, `NormalState`, `BurningState`, `FrozenState`. | `arena.composite.Hero` | No |
+| `arena.decorator` | Runtime bonus wrappers: `FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator`. | `arena.composite.Hero`, `arena.model`, `arena.state` | No |
+| `arena.factory` | Faction object family & lookup: `FactionFactory`, `FireFactory`, `IceFactory`, `FactionRegistry`. | `arena.composite`, `arena.model` | No |
+| `arena.strategy` | Swappable AI decision algorithms: `AIStrategy`, `RandomStrategy`, `TacticalStrategy`. | `arena.game.BattleEngine`, `arena.composite`, `arena.decorator`, `arena.model` | No |
+| `arena.game` | Rules engine, turn lifecycle, battle log, AI context, and console frontend (`BattleEngine`, `ComputerAI`, `ConsoleGame`). | `arena.model`, `arena.composite`, `arena.factory`, `arena.decorator`, `arena.strategy` | No |
+| `arena.ui` | Full-screen Swing/Java2D frontend split into focused classes: `ElementalArenaFrame`, `ArenaCanvas`, `ArenaAnimator`, `ArenaHud`, `ArenaOverlays`, `ArenaInputController`, `HeroRenderer`, `ThemeColors`, `UiState`. | `arena.game`, `arena.strategy`, `arena.factory`, `arena.composite`, `arena.model` | Yes |
+
+### Split UI Responsibilities (`arena.ui`)
+- **`ElementalArenaFrame`**: Hosts `ArenaCanvas` inside a maximized `JFrame` (`1280×720` default, `820×520` minimum).
+- **`ArenaCanvas`**: Thin orchestrator running the 16 ms loop timer, world background/ground/heroes, and delegating to helpers.
+- **`ArenaAnimator`**: Ambient embers/snow, burst particles, floating combat numbers, hit flashes, defeat fades, smooth HP interpolation, camera shake, and active attack animation timing.
+- **`ArenaHud`**: Guiding banner, event pill, corner Restart button, and four action cards querying `BattleEngine.isActionAllowed(...)`.
+- **`ArenaOverlays`**: Start screen (faction + Easy/Hard difficulty selection) and Game Over screen (Play Again / Switch Faction).
+- **`ArenaInputController`**: Mouse hover, click hit-testing, Escape cancellation, and cursor updates.
+- **`HeroRenderer`**: Procedural Java2D character sprites, weapon/helm painters indexed by `FactionTheme.key()`, status overlays, shield dome, and overhead HP/status HUD.
+- **`ThemeColors`**: Converts framework-independent `FactionTheme.Rgb` values into `java.awt.Color`.
+- **`UiState`**: Shared `ScreenMode` and `InputPhase` enums.
+
+---
+
+## High-Level Class Diagram
+
+See [docs/UML.md](UML.md) for the complete UML class diagram with all fields, methods, and relationships.
+
+```mermaid
+classDiagram
+    class Combatant {
+        <<interface>>
+        +getName() String
+        +getFaction() Faction
+        +getHp() int
+        +getMaxHp() int
+        +isAlive() boolean
+        +canAct() boolean
+        +takeDamage(amount int) int
+        +onTurnStart() List~String~
+        +onTurnEnd() List~String~
+    }
+    class Hero {
+        <<interface>>
+        +getAttack() int
+        +getState() FighterState
+        +hasSharpWeapon() boolean
+        +hasShield() boolean
+        +getTeamAttackCooldown() int
+        +applyBurn(self Hero) String
+        +applyFreeze(self Hero) String
+        +onTurnStart(self Hero) List~String~
+        +onTurnEnd(self Hero) List~String~
+    }
+    class Fighter
+    class Team
+    class FighterDecorator {
+        <<abstract>>
+        #wrapped Hero
+    }
+    class FactionFactory {
+        <<interface>>
+    }
+    class FighterState {
+        <<interface>>
+    }
+    class AIStrategy {
+        <<interface>>
+    }
+
+    Combatant <|-- Hero
+    Combatant <|.. Team
+    Hero <|.. Fighter
+    Hero <|.. FighterDecorator
+    Team o-- Hero
+    FighterDecorator o-- Hero
+    Fighter o-- FighterState
+    BattleEngine o-- Team
+    BattleEngine ..> FactionFactory
+    ComputerAI o-- AIStrategy
+```
+
+---
+
+## Sequence Diagrams
+
+### 1. Single Attack (with Elemental Effect)
+```mermaid
+sequenceDiagram
+    actor Player
+    participant Engine as BattleEngine
+    participant Actor as Hero (actor)
+    participant Target as Hero (target / decorators)
+    participant Weapon as Weapon
+    participant Effect as ElementalEffect
+    participant State as FighterState
+
+    Player->>Engine: executeAction(GameAction.singleAttack(i, j))
+    Engine->>Engine: isActionAllowed(i, SINGLE_ATTACK)
+    Engine->>Actor: getAttack()
+    Engine->>Target: takeDamage(rawDamage)
+    Note over Target: ShieldDecorator subtracts 8 if present
+    alt Target still alive
+        Engine->>Actor: getWeapon()
+        Engine->>Weapon: applySingleAttackEffect(target)
+        Weapon->>Effect: apply(target)
+        Effect->>Target: applyBurn() / applyFreeze()
+        Target->>State: applyBurn(outerSelf) / applyFreeze(outerSelf)
+        State-->>Target: setState(BurningState / FrozenState)
+    end
+    Engine->>Engine: finishCurrentTurn()
+```
+
+### 2. Storm (Team Attack via Composite)
+```mermaid
+sequenceDiagram
+    actor Player
+    participant Engine as BattleEngine
+    participant Actor as Hero (actor)
+    participant Team as Team (as Combatant)
+    participant Member1 as Hero 0
+    participant Member2 as Hero 1
+
+    Player->>Engine: executeAction(GameAction.teamAttack(i))
+    Engine->>Engine: isActionAllowed(i, TEAM_ATTACK)
+    Engine->>Actor: getAttack() / 2
+    Engine->>Actor: markTeamAttackUsed()
+    Note over Actor: Sets cooldown = 2 turns
+    Engine->>Team: enemyComposite.takeDamage(halfDamage)
+    Team->>Member1: takeDamage(halfDamage) (if alive)
+    Team->>Member2: takeDamage(halfDamage) (if alive)
+    Team-->>Engine: totalActualDamage
+    Engine->>Engine: finishCurrentTurn()
+```
+
+### 3. Turn Lifecycle with Burning and Frozen
+```mermaid
+sequenceDiagram
+    participant Engine as BattleEngine
+    participant Team as Active Team
+    participant BurnHero as Shielded Burning Hero
+    participant Shield as ShieldDecorator
+    participant BurnState as BurningState
+    participant FrozenHero as Frozen Hero
+    participant FrozenState as FrozenState
+
+    Engine->>Team: onTurnStart()
+    Team->>BurnHero: onTurnStart()
+    BurnHero->>Shield: onTurnStart(shieldOuterSelf)
+    Shield->>BurnState: onTurnStart(shieldOuterSelf)
+    BurnState->>Shield: takeDamage(14)
+    Note over Shield: Reduces 14 - 8 = 6 damage
+    Shield-->>BurnState: actualDamage (6)
+    Team->>FrozenHero: onTurnStart()
+    FrozenHero->>FrozenState: onTurnStart(self)
+    FrozenState-->>Team: "is Frozen and cannot act this turn."
+    Engine->>Team: canAct()?
+    alt No living hero can act
+        Engine->>Team: onTurnEnd()
+        Team->>FrozenHero: onTurnEnd()
+        FrozenHero->>FrozenState: onTurnEnd(self)
+        FrozenState-->>FrozenHero: setState(NormalState), setFreezeImmune(true)
+        Engine->>Team: tickTeamAttackCooldown()
+        Note over Engine: Turn skipped — switches to opponent
+    end
+```
+
+---
+
+## Fighter State Diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> Normal
+    Normal --> Burning: Fire single attack (applyBurn)
+    Normal --> Frozen: Ice single attack (if not freezeImmune)
+    Normal --> Normal: Ice single attack while freezeImmune (resists)
+    Normal --> Normal: onTurnEnd clears freezeImmune
+
+    Burning --> Burning: Turn start with 1 turn left (14 dmg)
+    Burning --> Burning: Fire single attack refreshes 2 turns
+    Burning --> Frozen: Ice single attack (if not freezeImmune)
+    Burning --> Normal: Turn start finishes 2nd burn tick
+
+    Frozen --> Normal: onTurnEnd (sets freezeImmune = true)
+    Frozen --> Burning: Fire single attack thaws & burns
+    Frozen --> Frozen: Ice single attack (already Frozen)
+
+    Normal --> Defeated: HP reaches 0
+    Burning --> Defeated: HP reaches 0 (hit or burn tick)
+    Frozen --> Defeated: HP reaches 0
+    Defeated --> [*]
+```
+
+---
+
+## Extension Guide (Exact Files to Edit)
+
+### Add a New Faction (e.g., Lightning)
+1. Add the enum constant in `src/arena/model/Faction.java`.
+2. Create `src/arena/factory/LightningFactory.java` implementing `arena.factory.FactionFactory` (fighters, weapons, `ElementalEffect`, and pure `FactionTheme`).
+3. Register it in `src/arena/factory/FactionRegistry.java` (`register(new LightningFactory());`).
+4. Optionally add custom weapon/helm/emblem painters for its `theme.key()` in `src/arena/ui/HeroRenderer.java` (fallback painters already prevent crashes).
+5. `BattleEngine`, `Team`, `ArenaHud`, and `ArenaAnimator` require **zero changes** (note: `Faction.opposite()` currently assumes 2 opposing factions — update matchup selection if adding 3+ factions).
+
+### Add a New Status State (e.g., Poisoned)
+1. Create `src/arena/state/PoisonedState.java` implementing `arena.state.FighterState`.
+2. Trigger it from the relevant `ElementalEffect` or `Hero` method (`applyPoison(Hero self)`).
+3. Add an icon and color entry in `STATUS_PAINTERS`, `STATUS_BG_COLORS`, and `STATUS_OVERLAYS` in `src/arena/ui/HeroRenderer.java`.
+4. `BattleEngine` and `Team` require **zero changes**.
+
+### Add a New Bonus Decorator (e.g., Life Steal or Power Ring)
+1. Create `src/arena/decorator/PowerRingDecorator.java` extending `arena.decorator.FighterDecorator`.
+2. Add the action constant to `src/arena/model/ActionType.java` and factory helper to `src/arena/model/GameAction.java`.
+3. Add a `hasPowerRing()` query to `src/arena/composite/Hero.java`, `Fighter.java`, and `FighterDecorator.java`.
+4. Wire the action case in `BattleEngine.isActionAllowed(...)` and `BattleEngine.executeAction(...)`.
+5. Add a card entry/icon in `src/arena/ui/ArenaHud.java` and `src/arena/ui/HeroRenderer.java`.
+
+### Add a New AI Strategy (e.g., Defensive)
+1. Create `src/arena/strategy/DefensiveStrategy.java` implementing `arena.strategy.AIStrategy`.
+2. Expose it in `src/arena/game/ConsoleGame.java` (`askDifficulty`) and `src/arena/ui/ArenaOverlays.java` + `ArenaInputController.java`.
+3. `BattleEngine` and `ComputerAI` require **zero changes**.
