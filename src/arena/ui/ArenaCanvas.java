@@ -702,7 +702,9 @@ public class ArenaCanvas extends JPanel {
         drawBackground(worldG, w, h);
         drawGround(worldG, w, h);
         drawAmbientParticles(worldG, w, h);
-        drawHeroes(worldG, w, h, scale);
+        if (screenMode != ScreenMode.START) {
+            drawHeroes(worldG, w, h, scale);
+        }
         drawActiveEffects(worldG, w, h, scale);
         drawBurstParticles(worldG);
         drawFloatingTexts(worldG);

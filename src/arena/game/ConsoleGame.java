@@ -19,6 +19,10 @@ public class ConsoleGame {
         System.out.println("=== ELEMENTAL ARENA (Console Mode) ===");
 
         Faction playerFaction = askFaction(scanner);
+        if (playerFaction == null) {
+            cleanExit(scanner);
+            return;
+        }
         BattleEngine engine = new BattleEngine(playerFaction);
         ComputerAI ai = new ComputerAI();
 
@@ -28,6 +32,10 @@ public class ConsoleGame {
             printTeams(engine);
             if (engine.isPlayerTurn()) {
                 GameAction action = askPlayerAction(scanner, engine);
+                if (action == null) {
+                    cleanExit(scanner);
+                    return;
+                }
                 engine.executeAction(action);
             } else {
                 GameAction aiAction = ai.chooseAction(engine);
@@ -41,10 +49,25 @@ public class ConsoleGame {
         scanner.close();
     }
 
+    private static void cleanExit(Scanner scanner) {
+        System.out.println("\nInput closed. Exiting Elemental Arena.");
+        scanner.close();
+    }
+
+    private static String readLine(Scanner scanner) {
+        if (!scanner.hasNextLine()) {
+            return null;
+        }
+        return scanner.nextLine().trim();
+    }
+
     private static Faction askFaction(Scanner scanner) {
         while (true) {
             System.out.print("Choose your faction (1 = Fire, 2 = Ice): ");
-            String input = scanner.nextLine().trim();
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
             if ("1".equals(input) || "fire".equalsIgnoreCase(input)) {
                 return Faction.FIRE;
             }
@@ -59,7 +82,10 @@ public class ConsoleGame {
         Team playerTeam = engine.getPlayerTeam();
         Team enemyTeam = engine.getEnemyTeam();
 
-        int actorIndex = askActor(scanner, playerTeam);
+        Integer actorIndex = askActor(scanner, playerTeam);
+        if (actorIndex == null) {
+            return null;
+        }
         Combatant actor = playerTeam.getMember(actorIndex);
 
         while (true) {
@@ -71,10 +97,16 @@ public class ConsoleGame {
             System.out.println("  3. Sharp Weapon (+8 ATK)" + (actor.hasSharpWeapon() ? " [EQUIPPED]" : ""));
             System.out.println("  4. Shield (-8 DMG)" + (actor.hasShield() ? " [EQUIPPED]" : ""));
             System.out.print("Choose action (1-4): ");
-            String choice = scanner.nextLine().trim();
+            String choice = readLine(scanner);
+            if (choice == null) {
+                return null;
+            }
 
             if ("1".equals(choice) && engine.isActionAllowed(actorIndex, ActionType.SINGLE_ATTACK)) {
-                int targetIndex = askTarget(scanner, enemyTeam);
+                Integer targetIndex = askTarget(scanner, enemyTeam);
+                if (targetIndex == null) {
+                    return null;
+                }
                 return GameAction.singleAttack(actorIndex, targetIndex);
             }
             if ("2".equals(choice) && engine.isActionAllowed(actorIndex, ActionType.TEAM_ATTACK)) {
@@ -90,7 +122,7 @@ public class ConsoleGame {
         }
     }
 
-    private static int askActor(Scanner scanner, Team team) {
+    private static Integer askActor(Scanner scanner, Team team) {
         while (true) {
             System.out.println("Choose a fighter:");
             for (int i = 0; i < team.size(); i++) {
@@ -101,7 +133,10 @@ public class ConsoleGame {
                 System.out.println("  " + (i + 1) + ". " + member.getName() + " [" + status + "]");
             }
             System.out.print("Fighter number: ");
-            String input = scanner.nextLine().trim();
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
             try {
                 int index = Integer.parseInt(input) - 1;
                 if (index >= 0 && index < team.size()) {
@@ -117,7 +152,7 @@ public class ConsoleGame {
         }
     }
 
-    private static int askTarget(Scanner scanner, Team enemyTeam) {
+    private static Integer askTarget(Scanner scanner, Team enemyTeam) {
         while (true) {
             System.out.println("Choose an enemy target:");
             for (int i = 0; i < enemyTeam.size(); i++) {
@@ -128,7 +163,10 @@ public class ConsoleGame {
                 }
             }
             System.out.print("Target number: ");
-            String input = scanner.nextLine().trim();
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
             try {
                 int index = Integer.parseInt(input) - 1;
                 if (index >= 0 && index < enemyTeam.size() && enemyTeam.getMember(index).isAlive()) {

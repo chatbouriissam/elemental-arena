@@ -108,7 +108,7 @@ public class BattleEngine {
     }
 
     public boolean isActionAllowed(int actorIndex, ActionType type) {
-        if (gameOver) {
+        if (gameOver || type == null) {
             return false;
         }
         Team active = getActiveTeam();
@@ -119,18 +119,12 @@ public class BattleEngine {
         if (!actor.isAlive() || !actor.canAct()) {
             return false;
         }
-        switch (type) {
-            case SINGLE_ATTACK:
-                return getEnemyTeam().getLivingCount() > 0;
-            case TEAM_ATTACK:
-                return actor.getTeamAttackCooldown() == 0 && getEnemyTeam().getLivingCount() > 0;
-            case SHARP_WEAPON:
-                return !actor.hasSharpWeapon();
-            case SHIELD:
-                return !actor.hasShield();
-            default:
-                return false;
-        }
+        return switch (type) {
+            case SINGLE_ATTACK -> getEnemyTeam().getLivingCount() > 0;
+            case TEAM_ATTACK -> actor.getTeamAttackCooldown() == 0 && getEnemyTeam().getLivingCount() > 0;
+            case SHARP_WEAPON -> !actor.hasSharpWeapon();
+            case SHIELD -> !actor.hasShield();
+        };
     }
 
     public List<GameAction> getLegalActions() {
@@ -139,25 +133,20 @@ public class BattleEngine {
             return actions;
         }
         Team active = getActiveTeam();
-        Team enemy = getEnemyTeam();
-        List<Integer> enemyLiving = enemy.getLivingIndices();
+        List<Integer> enemyLiving = getEnemyTeam().getLivingIndices();
 
         for (int i = 0; i < active.size(); i++) {
-            Combatant actor = active.getMember(i);
-            if (!actor.isAlive() || !actor.canAct()) {
-                continue;
-            }
-            for (int targetIndex : enemyLiving) {
-                actions.add(GameAction.singleAttack(i, targetIndex));
-            }
-            if (actor.getTeamAttackCooldown() == 0 && !enemyLiving.isEmpty()) {
-                actions.add(GameAction.teamAttack(i));
-            }
-            if (!actor.hasSharpWeapon()) {
-                actions.add(GameAction.sharpWeapon(i));
-            }
-            if (!actor.hasShield()) {
-                actions.add(GameAction.shield(i));
+            for (ActionType type : ActionType.values()) {
+                if (!isActionAllowed(i, type)) {
+                    continue;
+                }
+                if (type == ActionType.SINGLE_ATTACK) {
+                    for (int targetIndex : enemyLiving) {
+                        actions.add(GameAction.singleAttack(i, targetIndex));
+                    }
+                } else {
+                    actions.add(new GameAction(i, type, -1));
+                }
             }
         }
         return actions;
