@@ -33,7 +33,8 @@ public class NormalState implements FighterState {
     @Override
     public String applyBurn(Hero self) {
         self.setState(new BurningState());
-        return self.getName() + " is now Burning (6 damage at start of next 2 turns).";
+        return self.getName() + " is now Burning (" + BurningState.BURN_DAMAGE
+                + " damage at start of next " + BurningState.INITIAL_TURNS + " turns).";
     }
 
     @Override

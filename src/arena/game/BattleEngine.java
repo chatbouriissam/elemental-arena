@@ -14,6 +14,7 @@ import arena.model.GameAction;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Pure Java game engine for Elemental Arena (no Swing/AWT imports).
@@ -21,6 +22,7 @@ import java.util.List;
  * status ticks, automatic turn skipping, victory checks, and the battle log.
  */
 public class BattleEngine {
+    private final Random random;
     private Team playerTeam;
     private Team computerTeam;
     private boolean playerTurn;
@@ -30,7 +32,23 @@ public class BattleEngine {
     private final List<String> battleLog = new ArrayList<>();
 
     public BattleEngine(Faction playerFaction) {
+        this(playerFaction, new Random());
+    }
+
+    public BattleEngine(Faction playerFaction, Random random) {
+        if (random == null) {
+            throw new IllegalArgumentException("Random cannot be null.");
+        }
+        this.random = random;
         startNewMatch(playerFaction);
+    }
+
+    /**
+     * Deterministic constructor useful for tests and per-starting-order balance simulations.
+     */
+    public BattleEngine(Faction playerFaction, boolean playerStarts) {
+        this.random = new Random();
+        startNewMatch(playerFaction, playerStarts);
     }
 
     /**
@@ -41,9 +59,18 @@ public class BattleEngine {
     }
 
     /**
-     * Resets the engine and creates both teams using the Abstract Factory pattern.
+     * Resets the engine, picks the starting team at random using the injected {@link Random},
+     * and creates both teams using the Abstract Factory pattern.
      */
     public final void startNewMatch(Faction playerFaction) {
+        startNewMatch(playerFaction, random.nextBoolean());
+    }
+
+    /**
+     * Resets the engine with an explicit starting team and creates both teams using
+     * the Abstract Factory pattern.
+     */
+    public final void startNewMatch(Faction playerFaction, boolean playerStarts) {
         Faction computerFaction = playerFaction.opposite();
 
         FactionFactory playerFactory = createFactory(playerFaction);
@@ -51,13 +78,14 @@ public class BattleEngine {
 
         this.playerTeam = buildTeam("Player (" + playerFaction.getDisplayName() + ")", playerFactory);
         this.computerTeam = buildTeam("Computer (" + computerFaction.getDisplayName() + ")", computerFactory);
-        this.playerTurn = true;
+        this.playerTurn = playerStarts;
         this.turnNumber = 1;
         this.gameOver = false;
         this.winner = null;
         this.battleLog.clear();
 
         log("=== Elemental Arena: " + playerTeam.getName() + " vs " + computerTeam.getName() + " ===");
+        log("Starting team: " + (playerStarts ? playerTeam.getName() : computerTeam.getName()));
         beginCurrentTurn();
     }
 

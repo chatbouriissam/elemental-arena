@@ -3,11 +3,12 @@ package arena.state;
 import arena.composite.Hero;
 
 /**
- * Burning state: deals 6 damage at the start of the fighter's team's next 2 turns.
- * Damage goes through {@code self.takeDamage(int)} so any Shield decorator applies.
+ * Burning state: deals {@value #BURN_DAMAGE} damage at the start of the fighter's team's
+ * next {@value #INITIAL_TURNS} turns. Damage goes through {@code self.takeDamage(int)} so
+ * any Shield decorator reduces it (14 - 8 = 6) rather than bypassing the decorator chain.
  */
 public class BurningState implements FighterState {
-    public static final int BURN_DAMAGE = 6;
+    public static final int BURN_DAMAGE = 14;
     public static final int INITIAL_TURNS = 2;
 
     private int remainingTurns;

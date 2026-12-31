@@ -126,7 +126,14 @@ public class ArenaCanvas extends JPanel {
         this.selectedHeroIndex = -1;
         this.enemyDelayTimer = 0;
         this.animator.resetForMatch(engine, faction);
-        this.inputPhase = engine.isPlayerTurn() ? InputPhase.CHOOSE_HERO : InputPhase.ENEMY_TURN;
+        if (engine.isPlayerTurn()) {
+            this.inputPhase = InputPhase.CHOOSE_HERO;
+            this.animator.showEvent("You move first!");
+        } else {
+            this.inputPhase = InputPhase.ENEMY_TURN;
+            this.enemyDelayTimer = 0.75;
+            this.animator.showEvent("Enemy moves first!");
+        }
         requestFocusInWindow();
     }
 

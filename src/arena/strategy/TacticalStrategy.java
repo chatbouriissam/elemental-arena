@@ -47,6 +47,27 @@ public class TacticalStrategy implements AIStrategy {
 
         Team active = engine.getActiveTeam();
         Team enemy = engine.getEnemyTeam();
+        int livingEnemies = enemy.getLivingCount();
+
+        // 0. If Storm defeats every remaining enemy, take the instant win immediately.
+        if (livingEnemies >= 2) {
+            for (GameAction action : legalActions) {
+                if (action.type() == ActionType.TEAM_ATTACK) {
+                    Hero actor = active.getMember(action.actorIndex());
+                    int halfAtk = actor.getAttack() / 2;
+                    boolean wipesTeam = true;
+                    for (Hero target : enemy.getMembers()) {
+                        if (target.isAlive() && estimateDamage(halfAtk, target) < target.getHp()) {
+                            wipesTeam = false;
+                            break;
+                        }
+                    }
+                    if (wipesTeam) {
+                        return action;
+                    }
+                }
+            }
+        }
 
         // 1. Always secure an immediate single-attack knockout; prefer highest-attack threat.
         GameAction bestKo = null;
@@ -72,7 +93,6 @@ public class TacticalStrategy implements AIStrategy {
         // 2. Score all remaining legal actions.
         GameAction bestAction = legalActions.get(0);
         double bestScore = Double.NEGATIVE_INFINITY;
-        int livingEnemies = enemy.getLivingCount();
 
         for (GameAction action : legalActions) {
             double score = scoreAction(action, active, enemy, livingEnemies) + random.nextDouble() * 0.25;
