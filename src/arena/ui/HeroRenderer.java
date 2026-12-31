@@ -132,43 +132,65 @@ public final class HeroRenderer {
         }
 
         // Apply character transform: flip horizontally if facing left.
-        Graphics2D hg = (Graphics2D) g.create();
         double bob = alive ? Math.sin(time * 2.8 + (role == FighterRole.MAGE ? 1.7 : 0.0)) * 4.5 * scale : 0;
 
-        hg.translate(cx, footY + bob);
-        if (!facingRight) {
-            hg.scale(-1, 1);
-        }
-        hg.scale(scale, scale);
-
-        if (!alive) {
-            hg.setComposite(java.awt.AlphaComposite.getInstance(
-                    java.awt.AlphaComposite.SRC_OVER, Math.max(0.28f, deathFade)));
-            hg.translate(0, -16);
-            hg.rotate(-1.25);
-            hg.translate(0, 62);
-        }
-
-        if (role == FighterRole.WARRIOR) {
-            drawWarriorBody(hg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
-        } else {
-            drawMageBody(hg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
-        }
-
-        // Decorator visual: Shield dome in front of the hero.
-        if (hero.hasShield() && alive) {
-            drawEquippedShield(hg, time);
-        }
-
-        // Brief bright flash when taking damage.
         if (hitFlash > 0.01f && alive) {
-            hg.setComposite(java.awt.AlphaComposite.getInstance(
+            // Render the hero onto a transparent sprite buffer so SRC_ATOP flashes ONLY the hero silhouette.
+            int padW = (int) Math.ceil(300 * scale);
+            int padH = (int) Math.ceil(280 * scale);
+            int anchorX = (int) Math.round(padW * 0.5);
+            int anchorY = (int) Math.round(padH * 0.88);
+            java.awt.image.BufferedImage sprite = new java.awt.image.BufferedImage(
+                    Math.max(1, padW), Math.max(1, padH), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D sg = sprite.createGraphics();
+            sg.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            sg.translate(anchorX, anchorY);
+            if (!facingRight) {
+                sg.scale(-1, 1);
+            }
+            sg.scale(scale, scale);
+            if (role == FighterRole.WARRIOR) {
+                drawWarriorBody(sg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            } else {
+                drawMageBody(sg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            }
+            if (hero.hasShield()) {
+                drawEquippedShield(sg, time);
+            }
+            sg.setComposite(java.awt.AlphaComposite.getInstance(
                     java.awt.AlphaComposite.SRC_ATOP, Math.min(0.75f, hitFlash)));
-            hg.setColor(Color.WHITE);
-            hg.fillRect(-120, -240, 260, 260);
-        }
+            sg.setColor(Color.WHITE);
+            sg.fillRect(-140, -250, 290, 270);
+            sg.dispose();
+            g.drawImage(sprite, (int) Math.round(cx - anchorX), (int) Math.round(footY + bob - anchorY), null);
+        } else {
+            Graphics2D hg = (Graphics2D) g.create();
+            hg.translate(cx, footY + bob);
+            if (!facingRight) {
+                hg.scale(-1, 1);
+            }
+            hg.scale(scale, scale);
 
-        hg.dispose();
+            if (!alive) {
+                hg.setComposite(java.awt.AlphaComposite.getInstance(
+                        java.awt.AlphaComposite.SRC_OVER, Math.max(0.28f, deathFade)));
+                hg.translate(0, -16);
+                hg.rotate(-1.25);
+                hg.translate(0, 62);
+            }
+
+            if (role == FighterRole.WARRIOR) {
+                drawWarriorBody(hg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            } else {
+                drawMageBody(hg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            }
+
+            // Decorator visual: Shield dome in front of the hero.
+            if (hero.hasShield() && alive) {
+                drawEquippedShield(hg, time);
+            }
+            hg.dispose();
+        }
 
         // State visual overlays drawn upright above the hero (no branching on state types:
         // uses the same status map or state-name checks only via transparent rendering hooks).

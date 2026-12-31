@@ -135,7 +135,7 @@ class ArenaOverlays {
 
     void drawGameOverOverlay(Graphics2D g, int w, int h, double scale, BattleEngine engine,
                              Faction playerFaction, int hoveredButtonId) {
-        g.setColor(new Color(8, 12, 22, 182));
+        g.setColor(new Color(8, 12, 22, 206));
         g.fillRect(0, 0, w, h);
 
         boolean playerWon = engine.getWinner() == engine.getPlayerTeam();

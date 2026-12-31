@@ -83,10 +83,15 @@ class ArenaHud {
                 bannerText = "Enemy turn";
                 accent = new Color(196, 128, 255);
                 break;
-            default:
-                bannerText = engine.isPlayerTurn() ? "Your turn" : "Enemy turn";
-                accent = new Color(235, 240, 250);
+            default: {
+                // During ANIMATING, engine turn already flipped; show the opposite of the next turn.
+                boolean actorWasPlayer = !engine.isPlayerTurn();
+                bannerText = actorWasPlayer ? "Your turn" : "Enemy turn";
+                accent = actorWasPlayer
+                        ? ThemeColors.toColor(ThemeColors.themeOf(playerFaction).accent())
+                        : new Color(196, 128, 255);
                 break;
+            }
         }
 
         double margin = Math.max(14, 22 * scale);
