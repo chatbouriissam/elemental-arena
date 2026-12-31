@@ -13,7 +13,17 @@ import arena.model.Weapon;
  * Concrete factory of the Abstract Factory pattern for the Ice faction.
  */
 public class IceFactory implements FactionFactory {
-    private static final ElementalEffect FREEZE_EFFECT = Hero::applyFreeze;
+    private static final ElementalEffect FREEZE_EFFECT = new ElementalEffect() {
+        @Override
+        public String apply(Hero target) {
+            return target.applyFreeze();
+        }
+
+        @Override
+        public boolean isUsefulOn(Hero target) {
+            return target.isAlive() && target.canAct() && !target.isFreezeImmune();
+        }
+    };
 
     private static final FactionTheme THEME = new FactionTheme(
             "ice",

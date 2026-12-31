@@ -15,4 +15,13 @@ public interface ElementalEffect {
      * @return a human-readable battle log message describing the effect
      */
     String apply(Hero target);
+
+    /**
+     * Reports whether applying this effect to {@code target} provides tactical value.
+     * Default is {@code true}; effects like Freeze override this to avoid wasting hits
+     * on targets that cannot act or are temporarily immune.
+     */
+    default boolean isUsefulOn(Hero target) {
+        return target.isAlive();
+    }
 }

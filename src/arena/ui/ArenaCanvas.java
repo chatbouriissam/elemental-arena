@@ -8,6 +8,7 @@ import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.FactionTheme;
 import arena.model.GameAction;
+import arena.strategy.AIStrategy;
 import arena.ui.ArenaAnimator.ActiveAnimation;
 import arena.ui.UiState.InputPhase;
 import arena.ui.UiState.ScreenMode;
@@ -108,6 +109,14 @@ public class ArenaCanvas extends JPanel {
 
     int getSelectedHeroIndex() {
         return selectedHeroIndex;
+    }
+
+    void setDifficultyStrategy(AIStrategy strategy) {
+        this.computerAI.setStrategy(strategy);
+    }
+
+    String getDifficultyName() {
+        return this.computerAI.getStrategy().getName();
     }
 
     void startMatch(Faction faction) {
@@ -361,7 +370,7 @@ public class ArenaCanvas extends JPanel {
                         input.getHoveredCardIndex(), animator.getTime());
             }
         } else if (screenMode == ScreenMode.START) {
-            overlays.drawStartOverlay(hudG, w, h, scale, input.getHoveredButtonId());
+            overlays.drawStartOverlay(hudG, w, h, scale, input.getHoveredButtonId(), getDifficultyName());
         } else if (screenMode == ScreenMode.GAME_OVER) {
             overlays.drawGameOverOverlay(hudG, w, h, scale, engine, playerFaction, input.getHoveredButtonId());
         }

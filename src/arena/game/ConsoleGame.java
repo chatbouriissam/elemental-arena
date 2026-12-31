@@ -5,6 +5,9 @@ import arena.composite.Team;
 import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.GameAction;
+import arena.strategy.AIStrategy;
+import arena.strategy.RandomStrategy;
+import arena.strategy.TacticalStrategy;
 
 import java.util.List;
 import java.util.Scanner;
@@ -23,8 +26,14 @@ public class ConsoleGame {
             cleanExit(scanner);
             return;
         }
+        AIStrategy strategy = askDifficulty(scanner);
+        if (strategy == null) {
+            cleanExit(scanner);
+            return;
+        }
+        System.out.println("Difficulty: " + strategy.getName());
         BattleEngine engine = new BattleEngine(playerFaction);
-        ComputerAI ai = new ComputerAI();
+        ComputerAI ai = new ComputerAI(strategy);
 
         int printedLogCount = printNewLogLines(engine, 0);
 
@@ -73,6 +82,23 @@ public class ConsoleGame {
             }
             if ("2".equals(input) || "ice".equalsIgnoreCase(input)) {
                 return Faction.ICE;
+            }
+            System.out.println("Invalid choice. Enter 1 or 2.");
+        }
+    }
+
+    private static AIStrategy askDifficulty(Scanner scanner) {
+        while (true) {
+            System.out.print("Choose difficulty (1 = Easy, 2 = Hard): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if ("1".equals(input) || "easy".equalsIgnoreCase(input)) {
+                return new RandomStrategy();
+            }
+            if ("2".equals(input) || "hard".equalsIgnoreCase(input)) {
+                return new TacticalStrategy();
             }
             System.out.println("Invalid choice. Enter 1 or 2.");
         }

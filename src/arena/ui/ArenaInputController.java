@@ -5,6 +5,8 @@ import arena.game.BattleEngine;
 import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.GameAction;
+import arena.strategy.RandomStrategy;
+import arena.strategy.TacticalStrategy;
 import arena.ui.UiState.InputPhase;
 import arena.ui.UiState.ScreenMode;
 
@@ -77,6 +79,8 @@ class ArenaInputController {
         if (mode == ScreenMode.START) {
             if (overlays.getStartIceBtn().contains(mx, my)) hoveredButtonId = 1;
             else if (overlays.getStartFireBtn().contains(mx, my)) hoveredButtonId = 2;
+            else if (overlays.getEasyBtn().contains(mx, my)) hoveredButtonId = 6;
+            else if (overlays.getHardBtn().contains(mx, my)) hoveredButtonId = 7;
             canvas.setCursor(Cursor.getPredefinedCursor(hoveredButtonId > 0 ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             return;
         }
@@ -128,7 +132,11 @@ class ArenaInputController {
     void handleClick(int mx, int my) {
         ScreenMode mode = canvas.getScreenMode();
         if (mode == ScreenMode.START) {
-            if (overlays.getStartIceBtn().contains(mx, my)) {
+            if (overlays.getEasyBtn().contains(mx, my)) {
+                canvas.setDifficultyStrategy(new RandomStrategy());
+            } else if (overlays.getHardBtn().contains(mx, my)) {
+                canvas.setDifficultyStrategy(new TacticalStrategy());
+            } else if (overlays.getStartIceBtn().contains(mx, my)) {
                 canvas.startMatch(Faction.ICE);
             } else if (overlays.getStartFireBtn().contains(mx, my)) {
                 canvas.startMatch(Faction.FIRE);
