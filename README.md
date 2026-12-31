@@ -87,7 +87,7 @@ Winner: Computer (Ice)
 
 ### Elemental States & Turn Flow
 - **One state per fighter**: `Normal`, `Burning`, or `Frozen`. Applying a new effect replaces the previous one.
-- **Burning (Fire)**: **14 damage** at the start of the fighter's team's next **2 turns**. Burn travels through the outermost decorator chain, so a Shield reduces it from **14 → 6** per tick instead of negating it completely.
+- **Burning (Fire)**: **14 damage** at the start of the fighter's team's next **2 turns** *(changed from 6 to 14 during balancing)*. Burn travels through the outermost decorator chain, so a Shield reduces it from **14 → 6** per tick instead of negating it completely.
 - **Frozen (Ice)**: The fighter cannot act during its team's next turn. When that turn ends, it thaws back to `Normal` with temporary freeze immunity for the following enemy turn.
 - **Skipped turns**: If no living fighter on the active team can act, the turn is skipped (and frozen fighters thaw).
 - **Victory**: The first team with no living fighter loses.
@@ -209,7 +209,7 @@ Run `java -cp out ArenaTest` after compiling. Current results:
 | **After** | **14 DMG through Shield** (Shield reduces 14 → 6) | Ice first | 37.08% | 62.92% | 12.28 | 7,426 |
 | **After** | *(combined 50/50 random start)* | Random | **50.99%** | **49.01%** | **12.10** | — |
 
-With identical team stats, moving first naturally grants a ~13–15% turn-order advantage to *either* faction (`Fire first`: Fire 64.90%; `Ice first`: Ice 62.92%). Randomizing the starting team cancels that first-turn bias cleanly, yielding **50.99% Fire / 49.01% Ice** overall with an average match length of **12.10 turns**.
+We changed burn damage from **6 to 14** (Shield still reduces it from `14 → 6` through the outer decorator chain) and switched to a **random starting team**. **Be transparent about what this achieves:** the **50.99% Fire / 49.01% Ice** (~51/49) combined balance comes from picking the starting team at random. Whoever moves first still wins about **63–65%** (`Fire first`: **64.90%** Fire; `Ice first`: **62.92%** Ice), because moving first grants a natural turn-order advantage with identical team stats. Average match length is **12.10 turns**.
 
 ## Demo Video
 `[Google Drive link to add]`

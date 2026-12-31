@@ -56,7 +56,8 @@ Upload the final video to **Google Drive** and set sharing to **"Anyone with the
 
 ## 5:00 – 5:40 | Tests, Balance & Conclusion (40 s — Dhia)
 - **Show**: `java -cp out ArenaTest` output (**200 passed, 0 failed**).
-- **Explain the balance fix**:
-  - Before: Ice won **78.37%** moving first and **51.50%** second (combined **64.93%**) because Shield cancelled 6 burn damage down to 0 and the player always moved first.
-  - After: **Random starting team** + **14 burn damage** (Shield reduces 14 → 6). Over 10,000 seeded matches per starting order, combined win rate is **50.99% Fire / 49.01% Ice** with average length **12.10 turns**.
+- **Explain the balance fix (be honest about the numbers)**:
+  - Before: Ice won **78.37%** moving first and **51.50%** second (combined **64.93%**) because Shield cancelled **6** burn damage down to `0` and the player always moved first.
+  - Changes made: Changed burn damage from **6 to 14** (so Shield reduces it `14 → 6` through the outer decorator chain) and picked the **starting team at random**.
+  - After (10,000 seeded `RandomStrategy` matches per starting order): The **50.99% Fire / 49.01% Ice** (~51/49) overall balance comes from the **random starting team**. Whoever moves first still wins about **63–65%** (`Fire first`: **64.90%** Fire; `Ice first`: **62.92%** Ice), with average length **12.10 turns**.
 - **Close**: Note how splitting `ArenaCanvas` into focused helpers (`ArenaAnimator`, `ArenaHud`, `ArenaOverlays`, `ArenaInputController`) completed the separation of responsibilities. Thank the professor!
