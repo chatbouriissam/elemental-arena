@@ -121,7 +121,9 @@ State objects allocate small short-lived instances on each transition, and readi
 ### Concrete Problem
 During combat, any fighter can equip **Sharp Weapon (+8 ATK)** and **Shield (−8 incoming damage, min 0)** once each, in **either order**. Bonuses must survive both damage and state changes, and burn ticks must still pass through an outer Shield decorator (burn damage was changed from **6 to 14** so Shield reduces it from `14 → 6` rather than cancelling it to `0`).
 
-> **Balance note**: Combined over 20,000 seeded `RandomStrategy` matches (10,000 per starting order), the overall **50.99% Fire / 49.01% Ice** (~51/49) balance comes from choosing the **starting team at random**. Whoever moves first still wins about **63–65%** (`Fire first`: 64.90% Fire; `Ice first`: 62.92% Ice).
+> **Balance note (measured with `RandomStrategy` only)**: Combined over 20,000 seeded `RandomStrategy` matches (10,000 per starting order), the overall **50.99% Fire / 49.01% Ice** (~51/49) balance comes from choosing the **starting team at random**. Whoever moves first still wins about **63–65%** (`Fire first`: 64.90% Fire; `Ice first`: 62.92% Ice).
+>
+> **Known limitation (`TacticalStrategy` mirror)**: When `TacticalStrategy` plays **both sides** (10,000 seeded matches per starting order), the team that moves first wins **100.00%** of matches (`Fire first`: 10,000 / 10,000 in 7 turns; `Ice first`: 10,000 / 10,000 in 11 turns).
 
 ### Why It Fits
 `FighterDecorator` implements `Hero` and wraps another `Hero`, forwarding calls cleanly. Equipping a bonus simply wraps the existing member inside `Team` via `replaceMember(...)`. Passing `self` unchanged through `onTurnStart(Hero self)` and `onTurnEnd(Hero self)` guarantees that `BurningState` calls `self.takeDamage(14)` on the **outermost** decorator (reducing burn to **6** with a Shield).

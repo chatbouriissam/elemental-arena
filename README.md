@@ -209,7 +209,16 @@ Run `java -cp out ArenaTest` after compiling. Current results:
 | **After** | **14 DMG through Shield** (Shield reduces 14 → 6) | Ice first | 37.08% | 62.92% | 12.28 | 7,426 |
 | **After** | *(combined 50/50 random start)* | Random | **50.99%** | **49.01%** | **12.10** | — |
 
-We changed burn damage from **6 to 14** (Shield still reduces it from `14 → 6` through the outer decorator chain) and switched to a **random starting team**. **Be transparent about what this achieves:** the **50.99% Fire / 49.01% Ice** (~51/49) combined balance comes from picking the starting team at random. Whoever moves first still wins about **63–65%** (`Fire first`: **64.90%** Fire; `Ice first`: **62.92%** Ice), because moving first grants a natural turn-order advantage with identical team stats. Average match length is **12.10 turns**.
+We changed burn damage from **6 to 14** (Shield still reduces it from `14 → 6` through the outer decorator chain) and switched to a **random starting team**. **Be transparent about what this achieves:**
+- The **50.99% Fire / 49.01% Ice** (~51/49) combined balance was measured with **`RandomStrategy` (random players) only**.
+- Even with random players, whoever moves first still wins about **63–65%** (`Fire first`: **64.90%** Fire; `Ice first`: **62.92%** Ice), because moving first grants a natural turn-order advantage with identical team stats. Average match length is **12.10 turns**.
+
+#### Known Limitation (`TacticalStrategy` Mirror)
+When `TacticalStrategy` plays **both sides** (10,000 seeded matches per starting order, no game rule changes):
+- **Fire moving first**: Fire wins **100.00%** (10,000 / 10,000; 7 turns min/avg/max).
+- **Ice moving first**: Ice wins **100.00%** (10,000 / 10,000; 11 turns min/avg/max).
+
+Because the first mover always wins under optimal-greedy mirror play, overall fairness in `Hard` vs `Hard` depends entirely on the random starting team.
 
 ## Demo Video
 `[Google Drive link to add]`
