@@ -6,8 +6,8 @@ A turn-based 2v2 elemental battle game (**Fire** vs **Ice**) built in pure **Jav
 
 ## Team
 - **Issam Chatbouri**
-- **Dhia [surname]**
-- **Class**: ING-INF [A/B/C/D] (third-year engineering, Design Patterns module, 2026–2027)
+- **Mohamed Dhia Abidi**
+- **Class**: ING-INF D (third-year engineering, Design Patterns module, 2026–2027)
 
 ## Features
 - **Choose your faction**: Play as **Fire** (Burning damage over time) or **Ice** (Freeze stun with thaw immunity); the computer takes the opposing faction.
@@ -218,7 +218,7 @@ When `TacticalStrategy` plays **both sides** (10,000 seeded matches per starting
 - **Fire moving first**: Fire wins **100.00%** (10,000 / 10,000; 7 turns min/avg/max).
 - **Ice moving first**: Ice wins **100.00%** (10,000 / 10,000; 11 turns min/avg/max).
 
-Because the first mover always wins under optimal-greedy mirror play, overall fairness in `Hard` vs `Hard` depends entirely on the random starting team.
+Because the first mover always wins under TacticalStrategy mirror play, overall fairness in `Hard` vs `Hard` depends entirely on the random starting team.
 
 ## Demo Video
 `[Google Drive link to add]`

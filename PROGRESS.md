@@ -1,7 +1,7 @@
 # Progress — Elemental Arena
 
 ## Current Status
-Branch `improvements` implements all required refactors, the fifth pattern (**Strategy**), balance tuning, real screenshots, and updated documentation. Ready for review and pull request into `master` (default branch on GitHub).
+PR #1 (`improvements`) is merged into `master` with all required refactors, the fifth pattern (**Strategy**), balance tuning, real screenshots, and updated documentation.
 
 ## Summary of Improvements
 - **Bug fixes**: Hidden fighters/HP bars on Start screen; clean EOF (`Ctrl+D`) exit in `ConsoleGame`; single source of truth for `isActionAllowed` and `getLegalActions` in `BattleEngine`.
@@ -13,8 +13,9 @@ Branch `improvements` implements all required refactors, the fifth pattern (**St
 - **Screenshots & Docs**: Captured 8 real 1280×720 screenshots in `docs/screenshots/` via `tools/CaptureScreenshots.java`; rewrote `README.md`, `docs/PATTERNS.md`, `docs/UML.md`, `docs/VIDEO_SCRIPT.md`, and added `docs/ARCHITECTURE.md`.
 - **Tests**: `ArenaTest` passes **200/200** checks including Composite, Abstract Factory, Strategy, legal-action parity, random start order, 20,000-match balance, and UI bounds/flow checks.
 
+## Team
+- Issam Chatbouri and Mohamed Dhia Abidi — ING-INF D (third year, 2026–2027).
+
 ## Remaining Human Tasks
-- Fill in `Dhia [surname]` and `ING-INF [A/B/C/D]` in `README.md`.
 - Record the 5–6 minute team presentation video with human voices using `docs/VIDEO_SCRIPT.md`.
 - Upload video to Google Drive, set sharing to **"Anyone with the link — Viewer"**, and add the link in `README.md`.
-- Review and merge the pull request from `improvements` into `master`.

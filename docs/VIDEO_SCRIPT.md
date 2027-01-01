@@ -1,6 +1,6 @@
 # Elemental Arena — Video Presentation Script (5–6 Minutes)
 
-Total target time: **5 min 40 s**. Record with **both human voices** (Issam and Dhia) speaking naturally in your own words — **do not use AI narration or silent recordings**.
+Total target time: **5 min 40 s**. Record with **both human voices** (Issam Chatbouri and Mohamed Dhia Abidi) speaking naturally in your own words — **do not use AI narration or silent recordings**.
 
 Upload the final video to **Google Drive** and set sharing to **"Anyone with the link — Viewer"**.
 
@@ -8,7 +8,7 @@ Upload the final video to **Google Drive** and set sharing to **"Anyone with the
 
 ## 0:00 – 0:40 | Introduction & Architecture (40 s — Issam)
 - Introduce **Elemental Arena**: pure Java 17+, zero external libraries, Swing/Java2D GUI + Console mode, **no Singleton**.
-- Name the team and class (ING-INF, Design Patterns 2026–2027).
+- Name the team and class (Issam Chatbouri and Mohamed Dhia Abidi — ING-INF D, third year, Design Patterns 2026–2027).
 - Briefly state the design goal: keep rules strictly out of `arena.ui` so the game stays testable, modular, and easy to extend.
 - Show the package diagram from `README.md` or `docs/ARCHITECTURE.md` on screen (`model`, `composite`, `factory`, `state`, `decorator`, `strategy`, `game`, `ui`).
 
