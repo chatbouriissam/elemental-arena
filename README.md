@@ -1,72 +1,230 @@
 # Elemental Arena
 
-A turn-based team battle game (**Fire** vs **Ice**) built in pure **Java 17+** with a **Swing** interface, a **Console** mode, and **zero external libraries**. One human player battles against the computer.
+A turn-based 2v2 elemental battle game (**Fire** vs **Ice**) built in pure **Java 17+** with a full-screen **Swing/Java2D** battlefield, a **Console** mode, and **zero external libraries**. Players face a computer opponent with selectable **Easy** and **Hard** AI strategies while five classic Gang of Four design patterns — **Composite**, **Abstract Factory**, **State**, **Decorator**, and **Strategy** — keep the architecture modular, extensible, and strictly separated from the UI.
 
-## Game Rules
-- Choose **Fire** or **Ice**; the computer takes the opposing faction.
-- Each team has 2 fighters:
-  - **Warrior**: 80 HP, 30 ATK
-  - **Mage**: 60 HP, 38 ATK
-- Teams alternate turns. On each turn, pick one living fighter that can act and choose one action:
-  - **Single Attack (Strike)**: Deals full attack damage to one enemy and applies the attacker's elemental effect.
-  - **Team Attack (Storm)**: Deals half attack damage (`ATK / 2`) to every living enemy via the `Combatant` Composite interface. Recharges after **2 of that team's turns** (remaining turns shown on the card; same rule for the computer). Does not apply Burn or Freeze.
-  - **Sharp Weapon (Sword, +8 ATK)**: Adds +8 attack to the fighter. Usable **once per fighter**.
-  - **Shield (-8 DMG)**: Reduces incoming damage by 8 (minimum 0). Usable **once per fighter**.
-- Elemental effects (single attacks only):
-  - **Fire** → **Burning**: target takes **6 damage** at the start of its team's next **2 turns**.
-  - **Ice** → **Frozen**: target cannot act during its team's next turn. After thawing, it has temporary immunity and cannot be frozen again right away.
-- Each fighter holds **one state at a time** (`Normal`, `Burning`, or `Frozen`).
-- If no living fighter on a team can act, that team's turn is skipped (and frozen fighters thaw).
-- Matches typically last **10 to 15 turns** in total.
-- The first team with no living fighter loses.
+![Elemental Arena title screen with faction and difficulty selection](docs/screenshots/01-title.png)
 
-## Design Patterns Used (Exactly Four)
-1. **Composite**: `Combatant`, `Fighter`, `Team`
-2. **Abstract Factory**: `FactionFactory`, `FireFactory`, `IceFactory`
-3. **State**: `FighterState`, `NormalState`, `BurningState`, `FrozenState`
-4. **Decorator**: `FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator`
+## Team
+- **Issam Chatbouri**
+- **Dhia [surname]**
+- **Class**: ING-INF [A/B/C/D] (third-year engineering, Design Patterns module, 2026–2027)
 
-There is intentionally **no Singleton** in this project. See [docs/PATTERNS.md](docs/PATTERNS.md) and [docs/UML.md](docs/UML.md) for details, and [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) for a presentation outline.
+## Features
+- **Choose your faction**: Play as **Fire** (Burning damage over time) or **Ice** (Freeze stun with thaw immunity); the computer takes the opposing faction.
+- **Selectable AI difficulty** (GUI and Console): **Easy** (`RandomStrategy`) or **Hard** (`TacticalStrategy`).
+- **Random starting team** with injectable `java.util.Random` for deterministic tests and simulations.
+- **Full-screen animated Java2D UI**: ambient embers/snow, hero animations, silhouette hit flashes, floating combat numbers, camera shake, overhead HP bars and status icons, clickable action cards, and responsive layouts.
+- **Pure Java Console mode**: playable end-to-end without Swing/AWT; handles closed input (`Ctrl+D`) cleanly.
+- **Zero external libraries** and **intentionally no Singleton** anywhere in the codebase.
+
+## Screenshot Gallery
+
+| Title Screen | Battle Start |
+| :---: | :---: |
+| ![Title screen with faction and difficulty selector](docs/screenshots/01-title.png) | ![Battle start screen showing both teams](docs/screenshots/02-battle-start.png) |
+| *Faction and Easy/Hard difficulty selection over a clean arena backdrop.* | *Fire vs Ice matchup with random starting turn banner.* |
+
+| Action Cards | Burning Effect |
+| :---: | :---: |
+| ![Action cards displayed for selected hero](docs/screenshots/03-choose-action.png) | ![Fire Warrior burning Ice Warrior](docs/screenshots/04-burning.png) |
+| *Strike, Storm, Sword, and Shield cards for the selected hero.* | *Single Fire attack deals damage and applies Burning with flame visuals.* |
+
+| Frozen Effect | Stacked Bonuses |
+| :---: | :---: |
+| ![Ice Mage freezing Fire Warrior](docs/screenshots/05-frozen.png) | ![Fire Warrior with both Sword and Shield equipped](docs/screenshots/06-bonuses.png) |
+| *Ice attack encases the target in a crystal and skips its next turn.* | *Sharp Weapon (+8 ATK) and Shield (-8 DMG) stacked on one hero; cards marked `EQUIPPED`.* |
+
+| Storm (Team Attack) | Victory Screen |
+| :---: | :---: |
+| ![Fire Mage unleashing Storm across the enemy team](docs/screenshots/07-storm.png) | ![Victory screen with rematch and faction switch buttons](docs/screenshots/08-end.png) |
+| *Composite `Team.takeDamage` hits both living enemies at once with a sweeping wave.* | *End-of-match overlay with turn count, Play Again, and Switch Faction.* |
+
+### Console Mode Transcript (Real Run)
+```text
+=== ELEMENTAL ARENA (Console Mode) ===
+Choose your faction (1 = Fire, 2 = Ice): 1
+Choose difficulty (1 = Easy, 2 = Hard): 2
+Difficulty: Hard
+=== Elemental Arena: Player (Fire) vs Computer (Ice) ===
+Starting team: Computer (Ice)
+--- Turn 1: Computer (Ice) ---
+Ice Mage unleashes a Team Attack for 19 raw damage per enemy (38 total damage dealt).
+--- Turn 2: Player (Fire) ---
+Fire Mage attacks Ice Warrior with Pyre Staff for 38 damage (raw 38).
+Ice Warrior is now Burning (14 damage at start of next 2 turns).
+--- Turn 3: Computer (Ice) ---
+Ice Warrior takes 14 burn damage (1 burn turn left).
+Ice Mage attacks Fire Mage with Glacier Wand for 38 damage (raw 38).
+Fire Mage is now Frozen (cannot act on its team's next turn).
+--- Turn 4: Player (Fire) ---
+Fire Mage is Frozen and cannot act this turn.
+Fire Warrior attacks Ice Warrior with Flame Sword for 28 damage (raw 30).
+Ice Warrior is defeated!
+Fire Mage thaws out (immune to freezing on the next enemy turn).
+--- Turn 5: Computer (Ice) ---
+Ice Mage attacks Fire Mage with Glacier Wand for 3 damage (raw 38).
+Fire Mage is defeated!
+...
+=== Computer (Ice) wins the battle! ===
+Winner: Computer (Ice)
+```
+
+## Rules
+
+### Fighters
+| Role | HP | Base ATK | Fire Weapon | Ice Weapon |
+| :--- | ---: | ---: | :--- | :--- |
+| **Warrior** | 80 | 30 | Flame Sword | Frost Axe |
+| **Mage** | 60 | 38 | Pyre Staff | Glacier Wand |
+
+### Actions
+| Action | Effect | Limit / Cooldown |
+| :--- | :--- | :--- |
+| **Single Attack (Strike)** | Full `ATK` damage to one living enemy + elemental effect | Unlimited |
+| **Team Attack (Storm)** | `ATK / 2` raw damage to every living enemy (no status effect) | Recharges after **2 of that team's turns** |
+| **Sharp Weapon (Sword)** | **+8 ATK** (Decorator) | Once per fighter |
+| **Shield** | **−8 incoming damage**, minimum 0 (Decorator) | Once per fighter |
+
+### Elemental States & Turn Flow
+- **One state per fighter**: `Normal`, `Burning`, or `Frozen`. Applying a new effect replaces the previous one.
+- **Burning (Fire)**: **14 damage** at the start of the fighter's team's next **2 turns** *(changed from 6 to 14 during balancing)*. Burn travels through the outermost decorator chain, so a Shield reduces it from **14 → 6** per tick instead of negating it completely.
+- **Frozen (Ice)**: The fighter cannot act during its team's next turn. When that turn ends, it thaws back to `Normal` with temporary freeze immunity for the following enemy turn.
+- **Skipped turns**: If no living fighter on the active team can act, the turn is skipped (and frozen fighters thaw).
+- **Victory**: The first team with no living fighter loses.
+- **Starting team**: Chosen randomly at match start (injectable `Random`).
+
+## Install and Run
+
+### Prerequisites
+- **Linux (Arch)**:
+  ```bash
+  sudo pacman -Syu git jdk-openjdk
+  ```
+- **Linux (Debian / Ubuntu)**:
+  ```bash
+  sudo apt update && sudo apt install git openjdk-17-jdk
+  ```
+- **Windows**: Install Git and JDK 17+ (e.g., Eclipse Temurin or OpenJDK) and ensure `javac` and `java` are on your `PATH`.
+
+### Compile & Run
+```bash
+mkdir -p out
+javac -d out $(find src test -name '*.java')
+java -cp out arena.ui.ElementalArenaFrame
+java -cp out arena.game.ConsoleGame
+java -cp out ArenaTest
+```
+
+On Windows PowerShell / Command Prompt, pass the `.java` files explicitly to `javac -d out ...` (or use Git Bash for the exact commands above).
+
+## Architecture Overview
+
+All game logic, patterns, and AI live outside `arena.ui`. Only `arena.ui` imports `java.awt` or `javax.swing`.
+
+```mermaid
+flowchart LR
+    ui["arena.ui<br/>(Swing / Java2D)"]
+    game["arena.game<br/>(BattleEngine, ComputerAI, ConsoleGame)"]
+    strategy["arena.strategy<br/>(AIStrategy, RandomStrategy, TacticalStrategy)"]
+    decorator["arena.decorator<br/>(FighterDecorator, SharpWeaponDecorator, ShieldDecorator)"]
+    factory["arena.factory<br/>(FactionFactory, FireFactory, IceFactory, FactionRegistry)"]
+    state["arena.state<br/>(FighterState, NormalState, BurningState, FrozenState)"]
+    composite["arena.composite<br/>(Combatant, Hero, Fighter, Team)"]
+    model["arena.model<br/>(Faction, FighterRole, Weapon, ActionType, GameAction, ElementalEffect, FactionTheme)"]
+
+    ui --> game
+    ui --> strategy
+    ui --> factory
+    ui --> composite
+    ui --> model
+    game --> strategy
+    game --> decorator
+    game --> factory
+    game --> composite
+    game --> model
+    strategy --> game
+    strategy --> decorator
+    strategy --> composite
+    strategy --> model
+    decorator --> composite
+    decorator --> state
+    decorator --> model
+    factory --> composite
+    factory --> model
+    composite --> state
+    composite --> model
+    state --> composite
+```
+
+## The Five Design Patterns
+
+| Pattern | Concrete Problem | Main Classes | Key Benefit |
+| :--- | :--- | :--- | :--- |
+| **Composite** | Treat a single fighter and a whole team uniformly for HP, turn lifecycle, and Storm damage without dummy methods. | `Combatant`, `Hero`, `Fighter`, `Team` | Clean minimal `Combatant` contract; `Team.takeDamage` handles group attacks in one call. |
+| **Abstract Factory** | Keep fighters, weapons, elemental effects, and UI theme data consistent per faction without `if (faction == FIRE)` scattered everywhere. | `FactionFactory`, `FireFactory`, `IceFactory`, `FactionRegistry`, `ElementalEffect`, `FactionTheme` | Guaranteed faction consistency; adding a new element means registering one new factory. |
+| **State** | Model `Normal`, `Burning`, and `Frozen` behavior and transitions (including thaw immunity) with one active state at a time. | `FighterState`, `NormalState`, `BurningState`, `FrozenState` | Zero state-type `if/else` or `switch` outside `arena.state`; impossible states eliminated. |
+| **Decorator** | Stack optional `+8 ATK` and `−8 DMG` bonuses dynamically in any order, once per fighter, surviving state changes and damage. | `FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator` | Avoids subclass explosion; `self` forwarding keeps burn routed through outer Shield. |
+| **Strategy** | Swap computer AI difficulty (`Easy` vs `Hard`) cleanly at runtime in both GUI and Console mode with injectable `Random`. | `AIStrategy`, `RandomStrategy`, `TacticalStrategy`, `ComputerAI` | Decouples AI algorithms from `BattleEngine` and UI; new difficulties need no engine edits. |
 
 ## Project Structure
 ```text
 src/arena/
-  model/      Faction, FighterRole, Weapon, ActionType, GameAction
-  composite/  Combatant, Fighter, Team
-  factory/    FactionFactory, FireFactory, IceFactory
+  model/      Faction, FighterRole, Weapon, ActionType, GameAction, ElementalEffect, FactionTheme
+  composite/  Combatant, Hero, Fighter, Team
+  factory/    FactionFactory, FireFactory, IceFactory, FactionRegistry
   state/      FighterState, NormalState, BurningState, FrozenState
   decorator/  FighterDecorator, SharpWeaponDecorator, ShieldDecorator
-  game/       BattleEngine, ComputerAI, ConsoleGame   (no Swing imports)
-  ui/         ElementalArenaFrame, ArenaCanvas, HeroRenderer   (Java2D full-screen UI)
+  strategy/   AIStrategy, RandomStrategy, TacticalStrategy
+  game/       BattleEngine, ComputerAI, ConsoleGame          (no Swing/AWT)
+  ui/         ElementalArenaFrame, ArenaCanvas, ArenaAnimator,
+              ArenaHud, ArenaOverlays, ArenaInputController,
+              HeroRenderer, ThemeColors, UiState              (Swing/Java2D)
 test/
   ArenaTest.java
+tools/
+  CaptureScreenshots.java
 docs/
+  ARCHITECTURE.md
   PATTERNS.md
   UML.md
   VIDEO_SCRIPT.md
+  screenshots/
+    01-title.png .. 08-end.png
 ```
 
-## How to Compile and Run (Windows Command Prompt)
+## Testing and Balance Results
 
-Open **Command Prompt (`cmd`)** in the project root folder.
+Run `java -cp out ArenaTest` after compiling. Current results:
+- **Unit & UI tests**: **200 passed, 0 failed** (covers all 5 patterns, legal-action single source of truth, narrowed `Combatant`/`Hero` contract, `FactionRegistry`, `TacticalStrategy`, random start order, resize bounds, and 10 full UI-driven matches).
+- **100-match seeded simulation** (`RandomStrategy`, alternating start): `100 completed | Fire wins: 43 | Ice wins: 57 | Turns min/avg/max: 7/12.4/18 | Skipped turns: 77`.
 
-### 1. Compile the whole project and tests
-```cmd
-mkdir out 2>nul
-javac -d out src\arena\model\*.java src\arena\composite\*.java src\arena\factory\*.java src\arena\state\*.java src\arena\decorator\*.java src\arena\game\*.java src\arena\ui\*.java test\ArenaTest.java
-```
+### Balance: Before vs After (10,000 seeded `RandomStrategy` matches per starting order)
 
-### 2. Run the Swing GUI
-```cmd
-java -cp out arena.ui.ElementalArenaFrame
-```
+| Version | Burn Rule | Starting Team | Fire Wins | Ice Wins | Avg Turns | Skipped Turns |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| **Before** | 6 DMG through Shield (Shield cancels burn to 0) | Fire first | 48.50% | 51.50% | 12.66 | 6,514 |
+| **Before** | 6 DMG through Shield (Shield cancels burn to 0) | Ice first | 21.63% | 78.37% | 12.76 | 8,297 |
+| **Before** | *(combined 50/50 random start)* | Random | 35.07% | 64.93% | 12.71 | — |
+| **After** | **14 DMG through Shield** (Shield reduces 14 → 6) | Fire first | 64.90% | 35.10% | 11.92 | 5,395 |
+| **After** | **14 DMG through Shield** (Shield reduces 14 → 6) | Ice first | 37.08% | 62.92% | 12.28 | 7,426 |
+| **After** | *(combined 50/50 random start)* | Random | **50.99%** | **49.01%** | **12.10** | — |
 
-### 3. Run the Console Mode
-```cmd
-java -cp out arena.game.ConsoleGame
-```
+We changed burn damage from **6 to 14** (Shield still reduces it from `14 → 6` through the outer decorator chain) and switched to a **random starting team**. **Be transparent about what this achieves:**
+- The **50.99% Fire / 49.01% Ice** (~51/49) combined balance was measured with **`RandomStrategy` (random players) only**.
+- Even with random players, whoever moves first still wins about **63–65%** (`Fire first`: **64.90%** Fire; `Ice first`: **62.92%** Ice), because moving first grants a natural turn-order advantage with identical team stats. Average match length is **12.10 turns**.
 
-### 4. Run the Tests (includes 100-match simulation)
-```cmd
-java -cp out ArenaTest
-```
+#### Known Limitation (`TacticalStrategy` Mirror)
+When `TacticalStrategy` plays **both sides** (10,000 seeded matches per starting order, no game rule changes):
+- **Fire moving first**: Fire wins **100.00%** (10,000 / 10,000; 7 turns min/avg/max).
+- **Ice moving first**: Ice wins **100.00%** (10,000 / 10,000; 11 turns min/avg/max).
+
+Because the first mover always wins under optimal-greedy mirror play, overall fairness in `Hard` vs `Hard` depends entirely on the random starting team.
+
+## Demo Video
+`[Google Drive link to add]`
+
+## Detailed Documentation
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Layers, class/sequence/state diagrams, and extension guides
+- [docs/PATTERNS.md](docs/PATTERNS.md) — In-depth justification for all five patterns (with trade-offs and code excerpts)
+- [docs/UML.md](docs/UML.md) — Full Mermaid UML class diagram generated from the final source code
+- [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) — 5–6 minute team presentation outline

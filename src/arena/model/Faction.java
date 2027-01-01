@@ -1,24 +1,13 @@
 package arena.model;
 
-import arena.composite.Combatant;
-
 /**
  * The two opposing factions in Elemental Arena.
- * Each faction defines its own elemental effect on a single attack.
+ * Creation of fighters, weapons, elemental effects, and theme data is handled
+ * by {@code arena.factory.FactionFactory} implementations.
  */
 public enum Faction {
-    FIRE("Fire") {
-        @Override
-        public String applyElementalEffect(Combatant target) {
-            return target.applyBurn();
-        }
-    },
-    ICE("Ice") {
-        @Override
-        public String applyElementalEffect(Combatant target) {
-            return target.applyFreeze();
-        }
-    };
+    FIRE("Fire"),
+    ICE("Ice");
 
     private final String displayName;
 
@@ -33,14 +22,6 @@ public enum Faction {
     public Faction opposite() {
         return this == FIRE ? ICE : FIRE;
     }
-
-    /**
-     * Applies this faction's elemental status effect to a target hit by a single attack.
-     *
-     * @param target the attacked combatant
-     * @return a human-readable battle log message describing the effect
-     */
-    public abstract String applyElementalEffect(Combatant target);
 
     @Override
     public String toString() {

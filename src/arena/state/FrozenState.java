@@ -1,6 +1,6 @@
 package arena.state;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * Frozen state: the fighter cannot act during its team's next turn.
@@ -19,25 +19,25 @@ public class FrozenState implements FighterState {
     }
 
     @Override
-    public String onTurnStart(Combatant self) {
+    public String onTurnStart(Hero self) {
         return self.getName() + " is Frozen and cannot act this turn.";
     }
 
     @Override
-    public String onTurnEnd(Combatant self) {
+    public String onTurnEnd(Hero self) {
         self.setState(new NormalState());
         self.setFreezeImmune(true);
         return self.getName() + " thaws out (immune to freezing on the next enemy turn).";
     }
 
     @Override
-    public String applyBurn(Combatant self) {
+    public String applyBurn(Hero self) {
         self.setState(new BurningState());
         return self.getName() + " thaws from the fire and is now Burning!";
     }
 
     @Override
-    public String applyFreeze(Combatant self) {
+    public String applyFreeze(Hero self) {
         return self.getName() + " is already Frozen.";
     }
 

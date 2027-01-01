@@ -1,6 +1,6 @@
 package arena.state;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 
 /**
  * Default healthy state: the fighter can act normally and has no ongoing effect.
@@ -18,12 +18,12 @@ public class NormalState implements FighterState {
     }
 
     @Override
-    public String onTurnStart(Combatant self) {
+    public String onTurnStart(Hero self) {
         return "";
     }
 
     @Override
-    public String onTurnEnd(Combatant self) {
+    public String onTurnEnd(Hero self) {
         if (self.isFreezeImmune()) {
             self.setFreezeImmune(false);
         }
@@ -31,13 +31,14 @@ public class NormalState implements FighterState {
     }
 
     @Override
-    public String applyBurn(Combatant self) {
+    public String applyBurn(Hero self) {
         self.setState(new BurningState());
-        return self.getName() + " is now Burning (6 damage at start of next 2 turns).";
+        return self.getName() + " is now Burning (" + BurningState.BURN_DAMAGE
+                + " damage at start of next " + BurningState.INITIAL_TURNS + " turns).";
     }
 
     @Override
-    public String applyFreeze(Combatant self) {
+    public String applyFreeze(Hero self) {
         if (self.isFreezeImmune()) {
             return self.getName() + " resists freezing right after thawing!";
         }

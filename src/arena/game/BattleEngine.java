@@ -1,12 +1,12 @@
 package arena.game;
 
 import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.composite.Team;
 import arena.decorator.SharpWeaponDecorator;
 import arena.decorator.ShieldDecorator;
 import arena.factory.FactionFactory;
-import arena.factory.FireFactory;
-import arena.factory.IceFactory;
+import arena.factory.FactionRegistry;
 import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.GameAction;
@@ -14,6 +14,7 @@ import arena.model.GameAction;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Pure Java game engine for Elemental Arena (no Swing/AWT imports).
@@ -21,6 +22,7 @@ import java.util.List;
  * status ticks, automatic turn skipping, victory checks, and the battle log.
  */
 public class BattleEngine {
+    private final Random random;
     private Team playerTeam;
     private Team computerTeam;
     private boolean playerTurn;
@@ -30,23 +32,45 @@ public class BattleEngine {
     private final List<String> battleLog = new ArrayList<>();
 
     public BattleEngine(Faction playerFaction) {
+        this(playerFaction, new Random());
+    }
+
+    public BattleEngine(Faction playerFaction, Random random) {
+        if (random == null) {
+            throw new IllegalArgumentException("Random cannot be null.");
+        }
+        this.random = random;
         startNewMatch(playerFaction);
+    }
+
+    /**
+     * Deterministic constructor useful for tests and per-starting-order balance simulations.
+     */
+    public BattleEngine(Faction playerFaction, boolean playerStarts) {
+        this.random = new Random();
+        startNewMatch(playerFaction, playerStarts);
     }
 
     /**
      * Returns the concrete Abstract Factory matching the requested faction.
      */
     public static FactionFactory createFactory(Faction faction) {
-        if (faction == Faction.FIRE) {
-            return new FireFactory();
-        }
-        return new IceFactory();
+        return FactionRegistry.getFactory(faction);
     }
 
     /**
-     * Resets the engine and creates both teams using the Abstract Factory pattern.
+     * Resets the engine, picks the starting team at random using the injected {@link Random},
+     * and creates both teams using the Abstract Factory pattern.
      */
     public final void startNewMatch(Faction playerFaction) {
+        startNewMatch(playerFaction, random.nextBoolean());
+    }
+
+    /**
+     * Resets the engine with an explicit starting team and creates both teams using
+     * the Abstract Factory pattern.
+     */
+    public final void startNewMatch(Faction playerFaction, boolean playerStarts) {
         Faction computerFaction = playerFaction.opposite();
 
         FactionFactory playerFactory = createFactory(playerFaction);
@@ -54,13 +78,14 @@ public class BattleEngine {
 
         this.playerTeam = buildTeam("Player (" + playerFaction.getDisplayName() + ")", playerFactory);
         this.computerTeam = buildTeam("Computer (" + computerFaction.getDisplayName() + ")", computerFactory);
-        this.playerTurn = true;
+        this.playerTurn = playerStarts;
         this.turnNumber = 1;
         this.gameOver = false;
         this.winner = null;
         this.battleLog.clear();
 
         log("=== Elemental Arena: " + playerTeam.getName() + " vs " + computerTeam.getName() + " ===");
+        log("Starting team: " + (playerStarts ? playerTeam.getName() : computerTeam.getName()));
         beginCurrentTurn();
     }
 
@@ -108,29 +133,23 @@ public class BattleEngine {
     }
 
     public boolean isActionAllowed(int actorIndex, ActionType type) {
-        if (gameOver) {
+        if (gameOver || type == null) {
             return false;
         }
         Team active = getActiveTeam();
         if (actorIndex < 0 || actorIndex >= active.size()) {
             return false;
         }
-        Combatant actor = active.getMember(actorIndex);
+        Hero actor = active.getMember(actorIndex);
         if (!actor.isAlive() || !actor.canAct()) {
             return false;
         }
-        switch (type) {
-            case SINGLE_ATTACK:
-                return getEnemyTeam().getLivingCount() > 0;
-            case TEAM_ATTACK:
-                return actor.getTeamAttackCooldown() == 0 && getEnemyTeam().getLivingCount() > 0;
-            case SHARP_WEAPON:
-                return !actor.hasSharpWeapon();
-            case SHIELD:
-                return !actor.hasShield();
-            default:
-                return false;
-        }
+        return switch (type) {
+            case SINGLE_ATTACK -> getEnemyTeam().getLivingCount() > 0;
+            case TEAM_ATTACK -> actor.getTeamAttackCooldown() == 0 && getEnemyTeam().getLivingCount() > 0;
+            case SHARP_WEAPON -> !actor.hasSharpWeapon();
+            case SHIELD -> !actor.hasShield();
+        };
     }
 
     public List<GameAction> getLegalActions() {
@@ -139,25 +158,20 @@ public class BattleEngine {
             return actions;
         }
         Team active = getActiveTeam();
-        Team enemy = getEnemyTeam();
-        List<Integer> enemyLiving = enemy.getLivingIndices();
+        List<Integer> enemyLiving = getEnemyTeam().getLivingIndices();
 
         for (int i = 0; i < active.size(); i++) {
-            Combatant actor = active.getMember(i);
-            if (!actor.isAlive() || !actor.canAct()) {
-                continue;
-            }
-            for (int targetIndex : enemyLiving) {
-                actions.add(GameAction.singleAttack(i, targetIndex));
-            }
-            if (actor.getTeamAttackCooldown() == 0 && !enemyLiving.isEmpty()) {
-                actions.add(GameAction.teamAttack(i));
-            }
-            if (!actor.hasSharpWeapon()) {
-                actions.add(GameAction.sharpWeapon(i));
-            }
-            if (!actor.hasShield()) {
-                actions.add(GameAction.shield(i));
+            for (ActionType type : ActionType.values()) {
+                if (!isActionAllowed(i, type)) {
+                    continue;
+                }
+                if (type == ActionType.SINGLE_ATTACK) {
+                    for (int targetIndex : enemyLiving) {
+                        actions.add(GameAction.singleAttack(i, targetIndex));
+                    }
+                } else {
+                    actions.add(new GameAction(i, type, -1));
+                }
             }
         }
         return actions;
@@ -180,7 +194,7 @@ public class BattleEngine {
 
         Team active = getActiveTeam();
         Team enemy = getEnemyTeam();
-        Combatant actor = active.getMember(action.actorIndex());
+        Hero actor = active.getMember(action.actorIndex());
 
         switch (action.type()) {
             case SINGLE_ATTACK:
@@ -191,12 +205,12 @@ public class BattleEngine {
                 break;
             case SHARP_WEAPON:
                 active.replaceMember(action.actorIndex(), new SharpWeaponDecorator(actor));
-                Combatant sharpened = active.getMember(action.actorIndex());
+                Hero sharpened = active.getMember(action.actorIndex());
                 log(sharpened.getName() + " equips Sharp Weapon! Attack is now " + sharpened.getAttack() + ".");
                 break;
             case SHIELD:
                 active.replaceMember(action.actorIndex(), new ShieldDecorator(actor));
-                Combatant shielded = active.getMember(action.actorIndex());
+                Hero shielded = active.getMember(action.actorIndex());
                 log(shielded.getName() + " equips Shield! Incoming damage reduced by "
                         + ShieldDecorator.DAMAGE_REDUCTION + ".");
                 break;
@@ -205,11 +219,11 @@ public class BattleEngine {
         finishCurrentTurn();
     }
 
-    private void performSingleAttack(Combatant actor, Team enemy, int targetIndex) {
+    private void performSingleAttack(Hero actor, Team enemy, int targetIndex) {
         if (targetIndex < 0 || targetIndex >= enemy.size()) {
             throw new IllegalArgumentException("Invalid target index: " + targetIndex);
         }
-        Combatant target = enemy.getMember(targetIndex);
+        Hero target = enemy.getMember(targetIndex);
         if (!target.isAlive()) {
             throw new IllegalArgumentException("Target " + target.getName() + " is already defeated.");
         }
@@ -229,13 +243,13 @@ public class BattleEngine {
         }
     }
 
-    private void performTeamAttack(Combatant actor, Team enemy) {
+    private void performTeamAttack(Hero actor, Team enemy) {
         int halfDamage = actor.getAttack() / 2;
         actor.markTeamAttackUsed();
 
         // Snapshot living enemies solely to report any newly defeated fighters in the log.
-        List<Combatant> previouslyLiving = new ArrayList<>();
-        for (Combatant member : enemy.getMembers()) {
+        List<Hero> previouslyLiving = new ArrayList<>();
+        for (Hero member : enemy.getMembers()) {
             if (member.isAlive()) {
                 previouslyLiving.add(member);
             }
@@ -248,7 +262,7 @@ public class BattleEngine {
         log(actor.getName() + " unleashes a Team Attack for " + halfDamage
                 + " raw damage per enemy (" + totalActualDamage + " total damage dealt).");
 
-        for (Combatant member : previouslyLiving) {
+        for (Hero member : previouslyLiving) {
             if (!member.isAlive()) {
                 log(member.getName() + " is defeated!");
             }

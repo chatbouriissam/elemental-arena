@@ -1,8 +1,9 @@
 package arena.ui;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.model.ActionType;
 import arena.model.Faction;
+import arena.model.FactionTheme;
 import arena.model.FighterRole;
 
 import java.awt.BasicStroke;
@@ -47,6 +48,41 @@ public final class HeroRenderer {
             "Defeated", new Color(84, 88, 96)
     );
 
+    @FunctionalInterface
+    private interface WeaponPainter {
+        void paint(Graphics2D g, double hx, double hy, boolean sharpened, double time);
+    }
+
+    @FunctionalInterface
+    private interface HelmAccentPainter {
+        void paint(Graphics2D g, Color trim, Color glow, double capeWave);
+    }
+
+    @FunctionalInterface
+    private interface StrikeEmblemPainter {
+        void paint(Graphics2D g, double cx, double cy, double r, double time);
+    }
+
+    private static final Map<String, WeaponPainter> WARRIOR_WEAPONS = Map.of(
+            "fire", HeroRenderer::drawFlameSword,
+            "ice", HeroRenderer::drawFrostAxe
+    );
+
+    private static final Map<String, WeaponPainter> MAGE_WEAPONS = Map.of(
+            "fire", HeroRenderer::drawPyreStaff,
+            "ice", HeroRenderer::drawGlacierWand
+    );
+
+    private static final Map<String, HelmAccentPainter> HELM_ACCENTS = Map.of(
+            "fire", HeroRenderer::drawFirePlume,
+            "ice", HeroRenderer::drawIceHorns
+    );
+
+    private static final Map<String, StrikeEmblemPainter> STRIKE_EMBLEMS = Map.of(
+            "fire", HeroRenderer::drawFlameIcon,
+            "ice", HeroRenderer::drawSnowflakeIcon
+    );
+
     private HeroRenderer() {
     }
 
@@ -55,19 +91,18 @@ public final class HeroRenderer {
      *
      * @param facingRight true for left-side player heroes, false for right-side enemies
      */
-    public static void drawHero(Graphics2D g, Combatant hero, double cx, double footY,
+    public static void drawHero(Graphics2D g, Hero hero, double cx, double footY,
                                 double scale, boolean facingRight, double time,
                                 boolean hovered, boolean selected, boolean isTarget,
                                 float hitFlash, float deathFade) {
-        Faction faction = hero.getFaction();
+        FactionTheme theme = ThemeColors.themeOf(hero.getFaction());
         FighterRole role = hero.getRole();
-        boolean isFire = faction == Faction.FIRE;
         boolean alive = hero.isAlive();
 
-        Color primary = isFire ? new Color(220, 74, 38) : new Color(56, 148, 224);
-        Color dark = isFire ? new Color(96, 26, 22) : new Color(24, 54, 96);
-        Color trim = isFire ? new Color(255, 194, 78) : new Color(172, 232, 255);
-        Color glow = isFire ? new Color(255, 142, 48) : new Color(110, 220, 255);
+        Color primary = ThemeColors.toColor(theme.primary());
+        Color dark = ThemeColors.toColor(theme.dark());
+        Color trim = ThemeColors.toColor(theme.trim());
+        Color glow = ThemeColors.toColor(theme.glow());
 
         // Ground shadow beneath the hero.
         double shadowW = (alive ? 116 : 138) * scale;
@@ -97,43 +132,65 @@ public final class HeroRenderer {
         }
 
         // Apply character transform: flip horizontally if facing left.
-        Graphics2D hg = (Graphics2D) g.create();
         double bob = alive ? Math.sin(time * 2.8 + (role == FighterRole.MAGE ? 1.7 : 0.0)) * 4.5 * scale : 0;
 
-        hg.translate(cx, footY + bob);
-        if (!facingRight) {
-            hg.scale(-1, 1);
-        }
-        hg.scale(scale, scale);
-
-        if (!alive) {
-            hg.setComposite(java.awt.AlphaComposite.getInstance(
-                    java.awt.AlphaComposite.SRC_OVER, Math.max(0.28f, deathFade)));
-            hg.translate(0, -16);
-            hg.rotate(-1.25);
-            hg.translate(0, 62);
-        }
-
-        if (role == FighterRole.WARRIOR) {
-            drawWarriorBody(hg, primary, dark, trim, glow, isFire, hero.hasSharpWeapon(), time);
-        } else {
-            drawMageBody(hg, primary, dark, trim, glow, isFire, hero.hasSharpWeapon(), time);
-        }
-
-        // Decorator visual: Shield dome in front of the hero.
-        if (hero.hasShield() && alive) {
-            drawEquippedShield(hg, time);
-        }
-
-        // Brief bright flash when taking damage.
         if (hitFlash > 0.01f && alive) {
-            hg.setComposite(java.awt.AlphaComposite.getInstance(
+            // Render the hero onto a transparent sprite buffer so SRC_ATOP flashes ONLY the hero silhouette.
+            int padW = (int) Math.ceil(300 * scale);
+            int padH = (int) Math.ceil(280 * scale);
+            int anchorX = (int) Math.round(padW * 0.5);
+            int anchorY = (int) Math.round(padH * 0.88);
+            java.awt.image.BufferedImage sprite = new java.awt.image.BufferedImage(
+                    Math.max(1, padW), Math.max(1, padH), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D sg = sprite.createGraphics();
+            sg.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            sg.translate(anchorX, anchorY);
+            if (!facingRight) {
+                sg.scale(-1, 1);
+            }
+            sg.scale(scale, scale);
+            if (role == FighterRole.WARRIOR) {
+                drawWarriorBody(sg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            } else {
+                drawMageBody(sg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            }
+            if (hero.hasShield()) {
+                drawEquippedShield(sg, time);
+            }
+            sg.setComposite(java.awt.AlphaComposite.getInstance(
                     java.awt.AlphaComposite.SRC_ATOP, Math.min(0.75f, hitFlash)));
-            hg.setColor(Color.WHITE);
-            hg.fillRect(-120, -240, 260, 260);
-        }
+            sg.setColor(Color.WHITE);
+            sg.fillRect(-140, -250, 290, 270);
+            sg.dispose();
+            g.drawImage(sprite, (int) Math.round(cx - anchorX), (int) Math.round(footY + bob - anchorY), null);
+        } else {
+            Graphics2D hg = (Graphics2D) g.create();
+            hg.translate(cx, footY + bob);
+            if (!facingRight) {
+                hg.scale(-1, 1);
+            }
+            hg.scale(scale, scale);
 
-        hg.dispose();
+            if (!alive) {
+                hg.setComposite(java.awt.AlphaComposite.getInstance(
+                        java.awt.AlphaComposite.SRC_OVER, Math.max(0.28f, deathFade)));
+                hg.translate(0, -16);
+                hg.rotate(-1.25);
+                hg.translate(0, 62);
+            }
+
+            if (role == FighterRole.WARRIOR) {
+                drawWarriorBody(hg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            } else {
+                drawMageBody(hg, primary, dark, trim, glow, theme.key(), hero.hasSharpWeapon(), time);
+            }
+
+            // Decorator visual: Shield dome in front of the hero.
+            if (hero.hasShield() && alive) {
+                drawEquippedShield(hg, time);
+            }
+            hg.dispose();
+        }
 
         // State visual overlays drawn upright above the hero (no branching on state types:
         // uses the same status map or state-name checks only via transparent rendering hooks).
@@ -143,7 +200,7 @@ public final class HeroRenderer {
     }
 
     private static void drawWarriorBody(Graphics2D g, Color primary, Color dark,
-                                        Color trim, Color glow, boolean isFire,
+                                        Color trim, Color glow, String themeKey,
                                         boolean sharpened, double time) {
         double capeWave = Math.sin(time * 3.4) * 8;
 
@@ -210,12 +267,9 @@ public final class HeroRenderer {
         g.setColor(trim);
         g.fill(new Ellipse2D.Double(28, -94, 20, 20));
 
-        // Weapon: Flame Sword (Fire) or Frost Axe (Ice).
-        if (isFire) {
-            drawFlameSword(g, 38, -86, sharpened, time);
-        } else {
-            drawFrostAxe(g, 38, -86, sharpened, time);
-        }
+        // Weapon selected via theme key lookup (no faction conditionals).
+        WARRIOR_WEAPONS.getOrDefault(themeKey, HeroRenderer::drawFlameSword)
+                .paint(g, 38, -86, sharpened, time);
 
         // Helmet & visor.
         g.setPaint(new GradientPaint(-24, -198, primary.brighter(), 24, -142, dark));
@@ -224,20 +278,9 @@ public final class HeroRenderer {
         g.setStroke(new BasicStroke(3f));
         g.draw(new RoundRectangle2D.Double(-24, -196, 48, 52, 20, 20));
 
-        // Helmet crest / horns.
-        if (isFire) {
-            GeneralPath plume = new GeneralPath();
-            plume.moveTo(-4, -196);
-            plume.quadTo(-18, -228, -32 + capeWave * 0.6, -214);
-            plume.quadTo(-8, -206, 10, -196);
-            plume.closePath();
-            g.setColor(glow);
-            g.fill(plume);
-        } else {
-            g.setColor(trim);
-            g.fill(new Polygon(new int[]{-16, -32, -8}, new int[]{-190, -218, -196}, 3));
-            g.fill(new Polygon(new int[]{10, 26, 18}, new int[]{-192, -218, -184}, 3));
-        }
+        // Helmet crest / horns selected via theme key lookup.
+        HELM_ACCENTS.getOrDefault(themeKey, HeroRenderer::drawFirePlume)
+                .paint(g, trim, glow, capeWave);
 
         // Dark visor slit + glowing eyes.
         g.setColor(new Color(14, 18, 28));
@@ -247,8 +290,24 @@ public final class HeroRenderer {
         g.fill(new Ellipse2D.Double(-6, -173, 7, 6));
     }
 
+    private static void drawFirePlume(Graphics2D g, Color trim, Color glow, double capeWave) {
+        GeneralPath plume = new GeneralPath();
+        plume.moveTo(-4, -196);
+        plume.quadTo(-18, -228, -32 + capeWave * 0.6, -214);
+        plume.quadTo(-8, -206, 10, -196);
+        plume.closePath();
+        g.setColor(glow);
+        g.fill(plume);
+    }
+
+    private static void drawIceHorns(Graphics2D g, Color trim, Color glow, double capeWave) {
+        g.setColor(trim);
+        g.fill(new Polygon(new int[]{-16, -32, -8}, new int[]{-190, -218, -196}, 3));
+        g.fill(new Polygon(new int[]{10, 26, 18}, new int[]{-192, -218, -184}, 3));
+    }
+
     private static void drawMageBody(Graphics2D g, Color primary, Color dark,
-                                     Color trim, Color glow, boolean isFire,
+                                     Color trim, Color glow, String themeKey,
                                      boolean sharpened, double time) {
         double robeWave = Math.sin(time * 3.0 + 1.0) * 6;
 
@@ -291,12 +350,9 @@ public final class HeroRenderer {
         g.setColor(trim);
         g.fill(new Ellipse2D.Double(36, -124, 15, 15));
 
-        // Weapon: Pyre Staff (Fire) or Glacier Wand (Ice).
-        if (isFire) {
-            drawPyreStaff(g, 44, -112, sharpened, time);
-        } else {
-            drawGlacierWand(g, 44, -112, sharpened, time);
-        }
+        // Weapon selected via theme key lookup (no faction conditionals).
+        MAGE_WEAPONS.getOrDefault(themeKey, HeroRenderer::drawPyreStaff)
+                .paint(g, 44, -112, sharpened, time);
 
         // Pointed elemental hood.
         GeneralPath hood = new GeneralPath();
@@ -535,7 +591,7 @@ public final class HeroRenderer {
     /**
      * Draws ONLY the hero's name, health bar, and status icon above the character.
      */
-    public static void drawOverheadHud(Graphics2D g, Combatant hero, double cx, double topY,
+    public static void drawOverheadHud(Graphics2D g, Hero hero, double cx, double topY,
                                        double scale, double displayedHp, double time) {
         double barW = 142 * scale;
         double barH = 16 * scale;
@@ -568,10 +624,8 @@ public final class HeroRenderer {
             g.fill(new RoundRectangle2D.Double(barX, barY, barW * ratio, barH, 8 * scale, 8 * scale));
         }
 
-        // Main HP fill.
-        Color hpColor = hero.getFaction() == Faction.FIRE
-                ? new Color(238, 92, 48)
-                : new Color(64, 178, 238);
+        // Main HP fill from faction theme lookup.
+        Color hpColor = ThemeColors.toColor(ThemeColors.themeOf(hero.getFaction()).hpBar());
         if (actualRatio < 0.30) {
             hpColor = new Color(224, 52, 62);
         }
@@ -616,19 +670,16 @@ public final class HeroRenderer {
      */
     public static void drawActionIcon(Graphics2D g, ActionType type, Faction faction,
                                       double cx, double cy, double size, double time) {
-        boolean isFire = faction == Faction.FIRE;
-        Color accent = isFire ? new Color(255, 132, 54) : new Color(96, 210, 255);
+        FactionTheme theme = ThemeColors.themeOf(faction);
+        Color accent = ThemeColors.toColor(theme.accent());
         switch (type) {
             case SINGLE_ATTACK:
                 g.setColor(accent);
                 g.setStroke(new BasicStroke((float) (size * 0.16), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawLine((int) (cx - size * 0.55), (int) (cy + size * 0.5),
                         (int) (cx + size * 0.55), (int) (cy - size * 0.5));
-                if (isFire) {
-                    drawFlameIcon(g, cx + size * 0.28, cy - size * 0.28, size * 0.42, time);
-                } else {
-                    drawSnowflakeIcon(g, cx + size * 0.28, cy - size * 0.28, size * 0.42, time);
-                }
+                STRIKE_EMBLEMS.getOrDefault(theme.key(), HeroRenderer::drawFlameIcon)
+                        .paint(g, cx + size * 0.28, cy - size * 0.28, size * 0.42, time);
                 break;
             case TEAM_ATTACK:
                 g.setColor(accent);

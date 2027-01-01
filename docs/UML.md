@@ -1,6 +1,6 @@
 # Elemental Arena — UML Class Diagram
 
-This Mermaid diagram matches the real packages, class names, key fields, and methods in `src/arena/`.
+Generated directly from the final source code under `src/arena/`.
 
 ```mermaid
 classDiagram
@@ -13,7 +13,6 @@ classDiagram
             ICE
             +getDisplayName() String
             +opposite() Faction
-            +applyElementalEffect(target Combatant)* String
         }
         class FighterRole {
             <<enumeration>>
@@ -23,14 +22,42 @@ classDiagram
             +getMaxHp() int
             +getBaseAttack() int
         }
+        class ElementalEffect {
+            <<interface>>
+            +apply(target Hero) String
+            +isUsefulOn(target Hero) boolean
+        }
+        class FactionTheme {
+            <<record>>
+            +key() String
+            +startButtonLabel() String
+            +strikeDescription() String
+            +primary() Rgb
+            +dark() Rgb
+            +trim() Rgb
+            +glow() Rgb
+            +hpBar() Rgb
+            +accent() Rgb
+            +cardBorder() Rgb
+            +buttonBg() Rgb
+            +buttonBorder() Rgb
+            +skyTop() Rgb
+            +horizon() Rgb
+            +mountain() Rgb
+            +ground() Rgb
+            +ambientParticle() Rgb
+            +risingParticles() boolean
+        }
         class Weapon {
             -name String
             -faction Faction
             -baseAttack int
+            -elementalEffect ElementalEffect
             +getName() String
             +getFaction() Faction
             +getBaseAttack() int
-            +applySingleAttackEffect(target Combatant) String
+            +getElementalEffect() ElementalEffect
+            +applySingleAttackEffect(target Hero) String
         }
         class ActionType {
             <<enumeration>>
@@ -57,18 +84,19 @@ classDiagram
             <<interface>>
             +getName() String
             +getFaction() Faction
-            +getRole() FighterRole
-            +getWeapon() Weapon
             +getHp() int
             +getMaxHp() int
-            +getAttack() int
             +isAlive() boolean
             +canAct() boolean
             +takeDamage(amount int) int
-            +applyBurn(self Combatant) String
-            +applyFreeze(self Combatant) String
-            +onTurnStart(self Combatant) List~String~
-            +onTurnEnd(self Combatant) List~String~
+            +onTurnStart() List~String~
+            +onTurnEnd() List~String~
+        }
+        class Hero {
+            <<interface>>
+            +getRole() FighterRole
+            +getWeapon() Weapon
+            +getAttack() int
             +getState() FighterState
             +setState(state FighterState) void
             +getStateName() String
@@ -76,11 +104,16 @@ classDiagram
             +setFreezeImmune(immune boolean) void
             +hasSharpWeapon() boolean
             +hasShield() boolean
-            +hasUsedTeamAttack() boolean
             +getTeamAttackCooldown() int
             +markTeamAttackUsed() void
             +tickTeamAttackCooldown() void
             +getBonusSummary() String
+            +applyBurn(self Hero) String
+            +applyFreeze(self Hero) String
+            +onTurnStart(self Hero) List~String~
+            +onTurnEnd(self Hero) List~String~
+            +applyBurn() String
+            +applyFreeze() String
         }
         class Fighter {
             +TEAM_ATTACK_COOLDOWN int$
@@ -101,16 +134,18 @@ classDiagram
         class Team {
             -name String
             -faction Faction
-            -members List~Combatant~
-            +addMember(member Combatant) void
-            +replaceMember(index int, replacement Combatant) void
-            +getMember(index int) Combatant
-            +getMembers() List~Combatant~
+            -members List~Hero~
+            +addMember(member Hero) void
+            +replaceMember(index int, replacement Hero) void
+            +getMember(index int) Hero
+            +getMembers() List~Hero~
+            +size() int
             +getLivingCount() int
             +getLivingIndices() List~Integer~
-            +takeDamage(amount int) int
-            +getTeamAttackCooldown() int
+            +getTotalAttack() int
+            +getLivingSummary() String
             +tickTeamAttackCooldown() void
+            +takeDamage(amount int) int
         }
     }
 
@@ -118,24 +153,26 @@ classDiagram
         class FactionFactory {
             <<interface>>
             +getFaction() Faction
+            +createElementalEffect() ElementalEffect
+            +getTheme() FactionTheme
             +createWarriorWeapon() Weapon
             +createMageWeapon() Weapon
             +createWarrior() Fighter
             +createMage() Fighter
         }
         class FireFactory {
-            +getFaction() Faction
-            +createWarriorWeapon() Weapon
-            +createMageWeapon() Weapon
-            +createWarrior() Fighter
-            +createMage() Fighter
+            -BURN_EFFECT ElementalEffect$
+            -THEME FactionTheme$
         }
         class IceFactory {
-            +getFaction() Faction
-            +createWarriorWeapon() Weapon
-            +createMageWeapon() Weapon
-            +createWarrior() Fighter
-            +createMage() Fighter
+            -FREEZE_EFFECT ElementalEffect$
+            -THEME FactionTheme$
+        }
+        class FactionRegistry {
+            -FACTORIES Map~Faction, FactionFactory~$
+            +register(factory FactionFactory)$ void
+            +getFactory(faction Faction)$ FactionFactory
+            +getTheme(faction Faction)$ FactionTheme
         }
     }
 
@@ -144,35 +181,26 @@ classDiagram
             <<interface>>
             +getName() String
             +canAct() boolean
-            +onTurnStart(self Combatant) String
-            +onTurnEnd(self Combatant) String
-            +applyBurn(self Combatant) String
-            +applyFreeze(self Combatant) String
+            +onTurnStart(self Hero) String
+            +onTurnEnd(self Hero) String
+            +applyBurn(self Hero) String
+            +applyFreeze(self Hero) String
         }
-        class NormalState {
-            +getName() String
-            +canAct() boolean
-            +onTurnEnd(self Combatant) String
-        }
+        class NormalState
         class BurningState {
             +BURN_DAMAGE int$
             +INITIAL_TURNS int$
             -remainingTurns int
             +getRemainingTurns() int
-            +onTurnStart(self Combatant) String
         }
-        class FrozenState {
-            +getName() String
-            +canAct() boolean
-            +onTurnEnd(self Combatant) String
-        }
+        class FrozenState
     }
 
     namespace decorator {
         class FighterDecorator {
             <<abstract>>
-            #wrapped Combatant
-            +getWrapped() Combatant
+            #wrapped Hero
+            +getWrapped() Hero
             #appendBonus(existing String, bonus String) String
         }
         class SharpWeaponDecorator {
@@ -187,8 +215,27 @@ classDiagram
         }
     }
 
+    namespace strategy {
+        class AIStrategy {
+            <<interface>>
+            +getName() String
+            +chooseAction(engine BattleEngine) GameAction
+        }
+        class RandomStrategy {
+            -random Random
+            +getName() String
+            +chooseAction(engine BattleEngine) GameAction
+        }
+        class TacticalStrategy {
+            -random Random
+            +getName() String
+            +chooseAction(engine BattleEngine) GameAction
+        }
+    }
+
     namespace game {
         class BattleEngine {
+            -random Random
             -playerTeam Team
             -computerTeam Team
             -playerTurn boolean
@@ -198,12 +245,15 @@ classDiagram
             -battleLog List~String~
             +createFactory(faction Faction)$ FactionFactory
             +startNewMatch(playerFaction Faction) void
+            +startNewMatch(playerFaction Faction, boolean playerStarts) void
             +executeAction(action GameAction) void
             +isActionAllowed(actorIndex int, type ActionType) boolean
             +getLegalActions() List~GameAction~
         }
         class ComputerAI {
-            -random Random
+            -strategy AIStrategy
+            +getStrategy() AIStrategy
+            +setStrategy(strategy AIStrategy) void
             +chooseAction(engine BattleEngine) GameAction
         }
         class ConsoleGame {
@@ -215,39 +265,55 @@ classDiagram
         class ElementalArenaFrame {
             +main(args String[])$ void
         }
+        class UiState
+        class ThemeColors {
+            +themeOf(faction Faction)$ FactionTheme
+            +toColor(rgb Rgb)$ Color
+            +toColor(rgb Rgb, alpha int)$ Color
+        }
         class ArenaCanvas {
             -screenMode ScreenMode
             -inputPhase InputPhase
             -engine BattleEngine
             -computerAI ComputerAI
-            -activeAnim ActiveAnimation
+            -animator ArenaAnimator
+            -hud ArenaHud
+            -overlays ArenaOverlays
+            -input ArenaInputController
             -loopTimer Timer
-            #paintComponent(g0 Graphics) void
         }
+        class ArenaAnimator
+        class ArenaHud
+        class ArenaOverlays
+        class ArenaInputController
         class HeroRenderer {
-            -STATUS_PAINTERS Map~String, StatusIconPainter~$
-            -STATUS_OVERLAYS Map~String, OverlayPainter~$
-            +drawHero(g Graphics2D, hero Combatant, cx double, footY double, scale double, ...)$ void
-            +drawOverheadHud(g Graphics2D, hero Combatant, cx double, topY double, scale double, ...)$ void
+            +drawHero(g Graphics2D, hero Hero, ...)$ void
+            +drawOverheadHud(g Graphics2D, hero Hero, ...)$ void
             +drawActionIcon(g Graphics2D, type ActionType, faction Faction, ...)$ void
         }
     }
 
-    Combatant <|.. Fighter
+    Combatant <|-- Hero
     Combatant <|.. Team
-    Team o-- "0..*" Combatant : members
+    Team o-- "0..*" Hero : members
 
-    Combatant <|.. FighterDecorator
-    FighterDecorator o-- Combatant : wrapped
+    Hero <|.. Fighter
+    Hero <|.. FighterDecorator
+    FighterDecorator o-- Hero : wrapped
     FighterDecorator <|-- SharpWeaponDecorator
     FighterDecorator <|-- ShieldDecorator
 
     FactionFactory <|.. FireFactory
     FactionFactory <|.. IceFactory
+    FactionRegistry o-- "2" FactionFactory
     FireFactory ..> Fighter : creates
     FireFactory ..> Weapon : creates
+    FireFactory ..> FactionTheme : supplies
+    FireFactory ..> ElementalEffect : supplies
     IceFactory ..> Fighter : creates
     IceFactory ..> Weapon : creates
+    IceFactory ..> FactionTheme : supplies
+    IceFactory ..> ElementalEffect : supplies
 
     FighterState <|.. NormalState
     FighterState <|.. BurningState
@@ -258,20 +324,31 @@ classDiagram
     Fighter --> FighterRole
     Fighter --> Weapon
     Weapon --> Faction
+    Weapon --> ElementalEffect
     GameAction --> ActionType
 
-    BattleEngine o-- "2" Team : player / computer
+    AIStrategy <|.. RandomStrategy
+    AIStrategy <|.. TacticalStrategy
+    ComputerAI o-- AIStrategy
+
+    BattleEngine o-- "2" Team
+    BattleEngine ..> FactionRegistry : resolves factory
     BattleEngine ..> FactionFactory : uses
     BattleEngine ..> SharpWeaponDecorator : wraps
     BattleEngine ..> ShieldDecorator : wraps
     BattleEngine ..> GameAction : executes
-    ComputerAI ..> BattleEngine : reads legal actions
     ConsoleGame ..> BattleEngine : drives
     ConsoleGame ..> ComputerAI : uses
 
-    ElementalArenaFrame *-- ArenaCanvas : hosts
+    ElementalArenaFrame *-- ArenaCanvas
+    ArenaCanvas *-- ArenaAnimator
+    ArenaCanvas *-- ArenaHud
+    ArenaCanvas *-- ArenaOverlays
+    ArenaCanvas *-- ArenaInputController
     ArenaCanvas --> BattleEngine : drives
     ArenaCanvas --> ComputerAI : uses
     ArenaCanvas ..> HeroRenderer : renders
-    HeroRenderer ..> Combatant : renders
+    ArenaCanvas ..> ThemeColors : converts themes
+    ThemeColors ..> FactionRegistry : reads theme
+    HeroRenderer ..> Hero : renders
 ```

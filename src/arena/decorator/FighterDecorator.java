@@ -1,6 +1,6 @@
 package arena.decorator;
 
-import arena.composite.Combatant;
+import arena.composite.Hero;
 import arena.model.Faction;
 import arena.model.FighterRole;
 import arena.model.Weapon;
@@ -10,23 +10,24 @@ import java.util.List;
 
 /**
  * Base decorator of the Decorator pattern.
- * Wraps a {@link Combatant} and delegates all calls to it so bonuses can be
+ * Wraps a {@link Hero} and delegates all calls to it so bonuses can be
  * stacked dynamically at runtime without modifying {@code Fighter}.
  *
- * <p>Notice that {@code self} is forwarded unchanged in turn/status methods so that
- * state transitions and burn damage still pass through the outermost decorator.</p>
+ * <p>No-arg {@code onTurnStart()}, {@code onTurnEnd()}, {@code applyBurn()}, and
+ * {@code applyFreeze()} pass {@code this} as {@code self} so that state transitions
+ * and burn damage always travel through the outermost decorator.</p>
  */
-public abstract class FighterDecorator implements Combatant {
-    protected final Combatant wrapped;
+public abstract class FighterDecorator implements Hero {
+    protected final Hero wrapped;
 
-    protected FighterDecorator(Combatant wrapped) {
+    protected FighterDecorator(Hero wrapped) {
         if (wrapped == null) {
-            throw new IllegalArgumentException("Wrapped combatant cannot be null.");
+            throw new IllegalArgumentException("Wrapped hero cannot be null.");
         }
         this.wrapped = wrapped;
     }
 
-    public Combatant getWrapped() {
+    public Hero getWrapped() {
         return wrapped;
     }
 
@@ -88,22 +89,32 @@ public abstract class FighterDecorator implements Combatant {
     }
 
     @Override
-    public String applyBurn(Combatant self) {
+    public String applyBurn(Hero self) {
         return wrapped.applyBurn(self);
     }
 
     @Override
-    public String applyFreeze(Combatant self) {
+    public String applyFreeze(Hero self) {
         return wrapped.applyFreeze(self);
     }
 
     @Override
-    public List<String> onTurnStart(Combatant self) {
+    public List<String> onTurnStart() {
+        return onTurnStart(this);
+    }
+
+    @Override
+    public List<String> onTurnEnd() {
+        return onTurnEnd(this);
+    }
+
+    @Override
+    public List<String> onTurnStart(Hero self) {
         return wrapped.onTurnStart(self);
     }
 
     @Override
-    public List<String> onTurnEnd(Combatant self) {
+    public List<String> onTurnEnd(Hero self) {
         return wrapped.onTurnEnd(self);
     }
 
@@ -140,11 +151,6 @@ public abstract class FighterDecorator implements Combatant {
     @Override
     public boolean hasShield() {
         return wrapped.hasShield();
-    }
-
-    @Override
-    public boolean hasUsedTeamAttack() {
-        return wrapped.hasUsedTeamAttack();
     }
 
     @Override
