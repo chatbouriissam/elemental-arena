@@ -8,7 +8,6 @@ import arena.game.BattleEngine;
 import arena.game.ComputerAI;
 import arena.model.ActionType;
 import arena.model.Faction;
-import arena.model.FactionTheme;
 import arena.model.GameAction;
 import arena.strategy.AIStrategy;
 import arena.ui.ArenaAnimator.ActiveAnimation;
@@ -19,7 +18,6 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
@@ -543,6 +541,9 @@ public class ArenaCanvas extends JPanel {
         if (bgCache != null) {
             worldG.drawImage(bgCache, 0, 0, null);
         }
+        if (screenMode != ScreenMode.START) {
+            drawHeroFactionGlows(worldG, w, h);
+        }
         animator.drawAmbientParticles(worldG, w, h);
         if (screenMode != ScreenMode.START) {
             drawHeroes(worldG, w, h, scale);
@@ -595,66 +596,141 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void drawBackground(Graphics2D g, int w, int h) {
-        FactionTheme leftTheme = ThemeColors.themeOf(playerFaction);
-        FactionTheme rightTheme = ThemeColors.themeOf(playerFaction.opposite());
-        Color leftSkyTop = ThemeColors.toColor(leftTheme.skyTop());
-        Color rightSkyTop = ThemeColors.toColor(rightTheme.skyTop());
-        Color leftHorizon = ThemeColors.toColor(leftTheme.horizon(), 165);
-        Color rightHorizon = ThemeColors.toColor(rightTheme.horizon(), 165);
+        int horizonY = (int) (h * 0.65);
 
-        g.setPaint(new GradientPaint(0, 0, leftSkyTop, w, 0, rightSkyTop));
-        g.fillRect(0, 0, w, (int) (h * 0.72));
+        // Single seamless vertical twilight sky gradient (no left/right split).
+        g.setPaint(new java.awt.LinearGradientPaint(
+                0f, 0f, 0f, horizonY,
+                new float[]{0f, 0.55f, 1f},
+                new Color[]{
+                        new Color(17, 21, 44),   // deep twilight indigo
+                        new Color(44, 38, 72),   // dusty plum
+                        new Color(98, 68, 96)    // warm dusk horizon
+                }));
+        g.fillRect(0, 0, w, horizonY + 8);
 
-        g.setPaint(new GradientPaint(0, (int) (h * 0.68), leftHorizon,
-                w / 2f, (int) (h * 0.25), new Color(0, 0, 0, 0)));
-        g.fillRect(0, 0, w / 2 + 80, (int) (h * 0.72));
+        // Subtle deterministic twilight stars in the upper sky.
+        Random starRng = new Random(2027L);
+        for (int i = 0; i < 42; i++) {
+            double sx = starRng.nextDouble() * w;
+            double sy = starRng.nextDouble() * horizonY * 0.55;
+            double sr = 1.0 + starRng.nextDouble() * 1.6;
+            int alpha = 70 + starRng.nextInt(110);
+            g.setColor(new Color(236, 240, 255, alpha));
+            g.fill(new Ellipse2D.Double(sx, sy, sr, sr));
+        }
 
-        g.setPaint(new GradientPaint(w, (int) (h * 0.68), rightHorizon,
-                w / 2f, (int) (h * 0.25), new Color(0, 0, 0, 0)));
-        g.fillRect(w / 2 - 80, 0, w / 2 + 80, (int) (h * 0.72));
+        // Single centered soft dusk glow behind the arena ridge.
+        g.setPaint(new RadialGradientPaint(
+                new Point2D.Double(w / 2.0, horizonY),
+                (float) (Math.max(w, h) * 0.42),
+                new float[]{0f, 0.55f, 1f},
+                new Color[]{
+                        new Color(255, 206, 168, 82),
+                        new Color(168, 118, 146, 38),
+                        new Color(0, 0, 0, 0)
+                }));
+        g.fillRect(0, 0, w, horizonY + 8);
 
-        g.setPaint(new RadialGradientPaint(new Point2D.Double(w / 2.0, h * 0.62), (float) (w * 0.26),
-                new float[]{0f, 1f}, new Color[]{new Color(255, 228, 178, 95), new Color(255, 228, 178, 0)}));
-        g.fillRect(0, (int) (h * 0.2), w, (int) (h * 0.55));
+        // One continuous symmetrical distant mountain range spanning 0..w.
+        int baseY = horizonY + 2;
+        Polygon distantRidge = new Polygon(
+                new int[]{
+                        0, 0,
+                        (int) (w * 0.10), (int) (w * 0.22), (int) (w * 0.34), (int) (w * 0.44),
+                        (int) (w * 0.50),
+                        (int) (w * 0.56), (int) (w * 0.66), (int) (w * 0.78), (int) (w * 0.90),
+                        w, w
+                },
+                new int[]{
+                        baseY, (int) (h * 0.44),
+                        (int) (h * 0.36), (int) (h * 0.45), (int) (h * 0.33), (int) (h * 0.48),
+                        (int) (h * 0.41),
+                        (int) (h * 0.48), (int) (h * 0.33), (int) (h * 0.45), (int) (h * 0.36),
+                        (int) (h * 0.44), baseY
+                },
+                13);
+        g.setColor(new Color(46, 40, 68, 195));
+        g.fillPolygon(distantRidge);
 
-        int baseY = (int) (h * 0.66);
-        Polygon farLeft = new Polygon(
-                new int[]{0, 0, (int) (w * 0.14), (int) (w * 0.26), (int) (w * 0.40), (int) (w * 0.52), (int) (w * 0.56)},
-                new int[]{baseY, (int) (h * 0.36), (int) (h * 0.24), (int) (h * 0.42), (int) (h * 0.31), (int) (h * 0.54), baseY},
-                7);
-        g.setColor(ThemeColors.toColor(leftTheme.mountain(), 220));
-        g.fillPolygon(farLeft);
-
-        Polygon farRight = new Polygon(
-                new int[]{w, w, (int) (w * 0.86), (int) (w * 0.74), (int) (w * 0.60), (int) (w * 0.48), (int) (w * 0.44)},
-                new int[]{baseY, (int) (h * 0.36), (int) (h * 0.24), (int) (h * 0.42), (int) (h * 0.31), (int) (h * 0.54), baseY},
-                7);
-        g.setColor(ThemeColors.toColor(rightTheme.mountain(), 220));
-        g.fillPolygon(farRight);
+        // Closer continuous symmetrical silhouette range.
+        Polygon nearRidge = new Polygon(
+                new int[]{
+                        0, 0,
+                        (int) (w * 0.13), (int) (w * 0.27), (int) (w * 0.39),
+                        (int) (w * 0.50),
+                        (int) (w * 0.61), (int) (w * 0.73), (int) (w * 0.87),
+                        w, w
+                },
+                new int[]{
+                        baseY, (int) (h * 0.50),
+                        (int) (h * 0.42), (int) (h * 0.54), (int) (h * 0.46),
+                        (int) (h * 0.56),
+                        (int) (h * 0.46), (int) (h * 0.54), (int) (h * 0.42),
+                        (int) (h * 0.50), baseY
+                },
+                11);
+        g.setColor(new Color(30, 29, 49, 238));
+        g.fillPolygon(nearRidge);
     }
 
     private void drawGround(Graphics2D g, int w, int h) {
         int horizonY = (int) (h * 0.65);
-        Color leftGround = ThemeColors.toColor(ThemeColors.themeOf(playerFaction).ground());
-        Color rightGround = ThemeColors.toColor(ThemeColors.themeOf(playerFaction.opposite()).ground());
 
-        g.setPaint(new GradientPaint(0, horizonY, leftGround, w, horizonY, rightGround));
+        // One continuous slate-twilight floor with zero left/right split.
+        g.setPaint(new java.awt.LinearGradientPaint(
+                0f, horizonY, 0f, h,
+                new float[]{0f, 0.45f, 1f},
+                new Color[]{
+                        new Color(48, 46, 68),
+                        new Color(28, 28, 44),
+                        new Color(14, 15, 25)
+                }));
         g.fillRect(0, horizonY, w, h - horizonY);
 
-        g.setPaint(new GradientPaint(0, horizonY, new Color(0, 0, 0, 0), 0, h, new Color(10, 12, 20, 200)));
-        g.fillRect(0, horizonY, w, h - horizonY);
-
-        g.setColor(new Color(255, 240, 220, 75));
-        g.setStroke(new BasicStroke(2f));
+        // Subtle continuous horizon mist line.
+        g.setColor(new Color(235, 214, 210, 62));
+        g.setStroke(new BasicStroke(1.8f));
         g.drawLine(0, horizonY, w, horizonY);
 
         double ringW = w * 0.30;
         double ringH = h * 0.14;
-        g.setColor(new Color(255, 255, 255, 42));
+        g.setColor(new Color(236, 230, 245, 42));
         g.setStroke(new BasicStroke(2.5f));
         g.draw(new Ellipse2D.Double(w / 2.0 - ringW / 2, h * 0.72 - ringH / 2, ringW, ringH));
-        g.setColor(new Color(255, 255, 255, 24));
+        g.setColor(new Color(236, 230, 245, 24));
         g.draw(new Ellipse2D.Double(w / 2.0 - ringW * 0.36, h * 0.72 - ringH * 0.36, ringW * 0.72, ringH * 0.72));
+    }
+
+    private void drawHeroFactionGlows(Graphics2D g, int w, int h) {
+        drawSideGlow(g, w * 0.21, h * 0.67, Math.min(w, h) * 0.42, playerFaction);
+        drawSideGlow(g, w * 0.79, h * 0.67, Math.min(w, h) * 0.42, playerFaction.opposite());
+    }
+
+    private transient RadialGradientPaint cachedLeftGlow;
+    private transient RadialGradientPaint cachedRightGlow;
+    private Faction cachedGlowFaction;
+    private double cachedGlowW = -1;
+    private double cachedGlowH = -1;
+
+    private void drawSideGlow(Graphics2D g, double cx, double cy, double radius, Faction faction) {
+        if (cachedGlowFaction != playerFaction || Math.abs(cachedGlowW - getWidth()) > 1
+                || Math.abs(cachedGlowH - getHeight()) > 1) {
+            cachedGlowFaction = playerFaction;
+            cachedGlowW = getWidth();
+            cachedGlowH = getHeight();
+            Color lGlow = ThemeColors.toColor(ThemeColors.themeOf(playerFaction).glow(), 56);
+            Color rGlow = ThemeColors.toColor(ThemeColors.themeOf(playerFaction.opposite()).glow(), 56);
+            double r = Math.min(cachedGlowW, cachedGlowH) * 0.42;
+            cachedLeftGlow = new RadialGradientPaint(
+                    new Point2D.Double(cachedGlowW * 0.21, cachedGlowH * 0.67), (float) r,
+                    new float[]{0f, 1f}, new Color[]{lGlow, new Color(lGlow.getRed(), lGlow.getGreen(), lGlow.getBlue(), 0)});
+            cachedRightGlow = new RadialGradientPaint(
+                    new Point2D.Double(cachedGlowW * 0.79, cachedGlowH * 0.67), (float) r,
+                    new float[]{0f, 1f}, new Color[]{rGlow, new Color(rGlow.getRed(), rGlow.getGreen(), rGlow.getBlue(), 0)});
+        }
+        g.setPaint(faction == playerFaction ? cachedLeftGlow : cachedRightGlow);
+        g.fill(new Ellipse2D.Double(cx - radius, cy - radius * 0.65, radius * 2, radius * 1.3));
     }
 
     private void drawHeroes(Graphics2D g, int w, int h, double scale) {

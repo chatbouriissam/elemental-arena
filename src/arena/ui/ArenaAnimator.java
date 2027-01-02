@@ -6,7 +6,6 @@ import arena.game.ActionResult.TurnStartDamage;
 import arena.game.BattleEngine;
 import arena.model.ActionType;
 import arena.model.Faction;
-import arena.model.FactionTheme;
 
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
@@ -183,26 +182,23 @@ class ArenaAnimator {
     }
 
     private void resetAmbientParticle(AmbientParticle p, Faction playerFaction, boolean randomY) {
-        boolean onLeft = random.nextBoolean();
-        Faction sideFaction = onLeft ? playerFaction : playerFaction.opposite();
-        FactionTheme theme = ThemeColors.themeOf(sideFaction);
-        double minX = onLeft ? 0.0 : 0.46;
-        double maxX = onLeft ? 0.54 : 1.0;
-        p.x = minX + random.nextDouble() * (maxX - minX);
-        Color baseColor = ThemeColors.toColor(theme.ambientParticle());
-        p.rising = theme.risingParticles();
+        p.x = random.nextDouble();
+        // Soft unified twilight motes with subtle warm/cool shimmer, drifting evenly across the arena.
+        boolean warmTint = random.nextBoolean();
+        Color baseColor = warmTint ? new Color(255, 224, 190) : new Color(210, 230, 255);
+        p.rising = warmTint;
         if (p.rising) {
             p.y = randomY ? random.nextDouble() : 0.96 + random.nextDouble() * 0.08;
-            p.vx = (random.nextDouble() - 0.5) * 0.025;
-            p.vy = -(0.04 + random.nextDouble() * 0.08);
-            p.size = 2.5 + random.nextDouble() * 3.5;
-            p.alpha = 0.45 + random.nextDouble() * 0.45;
+            p.vx = (random.nextDouble() - 0.5) * 0.018;
+            p.vy = -(0.025 + random.nextDouble() * 0.045);
+            p.size = 2.0 + random.nextDouble() * 2.8;
+            p.alpha = 0.25 + random.nextDouble() * 0.35;
         } else {
             p.y = randomY ? random.nextDouble() : -0.04;
-            p.vx = (random.nextDouble() - 0.5) * 0.02;
-            p.vy = 0.03 + random.nextDouble() * 0.06;
-            p.size = 2.5 + random.nextDouble() * 4.0;
-            p.alpha = 0.40 + random.nextDouble() * 0.45;
+            p.vx = (random.nextDouble() - 0.5) * 0.018;
+            p.vy = 0.022 + random.nextDouble() * 0.04;
+            p.size = 2.0 + random.nextDouble() * 3.0;
+            p.alpha = 0.22 + random.nextDouble() * 0.34;
         }
         p.color = new Color(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(),
                 (int) (p.alpha * 255));
