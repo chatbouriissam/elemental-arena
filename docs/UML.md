@@ -316,6 +316,27 @@ classDiagram
             +toColor(rgb Rgb)$ Color
             +toColor(rgb Rgb, alpha int)$ Color
         }
+        class UiFonts {
+            -PREFERRED_DISPLAY String$
+            -BUNDLED_DISPLAY_RESOURCE String$
+            +getDisplayFamilyName()$ String
+            +display(size float)$ Font
+            +readable(style int, size float)$ Font
+        }
+        class ArenaAudio {
+            -SAMPLE_RATE float$
+            -LOOP_SECONDS int$
+            -muted boolean
+            -running boolean
+            -available boolean
+            -audioThread Thread
+            +isMuted() boolean
+            +isAvailable() boolean
+            +toggleMuted() void
+            +start() void
+            +stop() void
+            +synthesizeLoopPcm()$ byte[]
+        }
         class ArenaCanvas {
             -serialVersionUID long$
             -screenMode ScreenMode
@@ -325,6 +346,7 @@ classDiagram
             -pendingResult ActionResult
             -computerAI ComputerAI
             -animator ArenaAnimator
+            -audio ArenaAudio
             -hud ArenaHud
             -overlays ArenaOverlays
             -input ArenaInputController
@@ -332,6 +354,10 @@ classDiagram
             -enemyDelayTimer double
             -lastTickNanos long
             -loopTimer Timer
+            -bgCache BufferedImage
+            -bgCacheW int
+            -bgCacheH int
+            -bgCacheFaction Faction
         }
         class ArenaAnimator
         class ArenaHud
@@ -397,9 +423,14 @@ classDiagram
 
     ElementalArenaFrame *-- ArenaCanvas
     ArenaCanvas *-- ArenaAnimator
+    ArenaCanvas *-- ArenaAudio
     ArenaCanvas *-- ArenaHud
     ArenaCanvas *-- ArenaOverlays
     ArenaCanvas *-- ArenaInputController
+    ArenaHud ..> UiFonts : display/readable fonts
+    ArenaOverlays ..> UiFonts : display/readable fonts
+    ArenaAnimator ..> UiFonts : readable fonts
+    HeroRenderer ..> UiFonts : readable fonts
     ArenaCanvas --> BattleEngine : drives
     ArenaCanvas --> ComputerAI : uses
     ArenaCanvas ..> ActionResult : displays

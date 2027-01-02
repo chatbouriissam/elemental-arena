@@ -13,7 +13,9 @@ A turn-based 2v2 elemental battle game (**Fire** vs **Ice**) built in pure **Jav
 - **Choose your faction**: Play as **Fire** (Burning damage over time) or **Ice** (Freeze stun with thaw immunity); the computer takes the opposing faction.
 - **Selectable AI difficulty** (GUI and Console): **Easy** (`RandomStrategy`) or **Hard** (`TacticalStrategy`).
 - **Random starting team** with injectable `java.util.Random` for deterministic tests and simulations.
-- **Full-screen animated Java2D UI**: ambient embers/snow, hero animations, silhouette hit flashes, floating combat numbers, camera shake, overhead HP bars and status icons, clickable action cards, and responsive layouts.
+- **Full-screen animated Java2D UI**: cached static backdrop, ambient embers/snow, hero animations, silhouette hit flashes, floating combat numbers, camera shake, overhead HP bars and status icons, clickable action cards, responsive layouts, **Matisse ITC / bundled Caveat Brush (OFL)** display typography, and **~25% snappier pacing**.
+- **Synthesized looping background music**: calm ambient D-Dorian soundtrack synthesized in pure Java with `javax.sound.sampled` off the UI thread, with a top-left **Sound / Muted** button and **`M`** key toggle; degrades silently if no audio device is present.
+- **Cross-platform builds & CI**: `build.sh` (Linux/macOS), `build.bat` (Windows), and a GitHub Actions matrix testing JDK 17 on `ubuntu-latest` and `windows-latest`.
 - **Pure Java Console mode**: playable end-to-end without Swing/AWT; handles closed input (`Ctrl+D`) cleanly.
 - **Zero external libraries** and **intentionally no Singleton** anywhere in the codebase.
 
@@ -106,16 +108,44 @@ Winner: Computer (Ice)
   ```
 - **Windows**: Install Git and JDK 17+ (e.g., Eclipse Temurin or OpenJDK) and ensure `javac` and `java` are on your `PATH`.
 
-### Compile & Run
+### Compile & Run (Recommended Scripts)
+**Linux / macOS:**
 ```bash
-mkdir -p out
-javac -d out $(find src test -name '*.java')
+./build.sh              # compile, copy fonts into out/, and launch GUI
+./build.sh --test       # compile, copy fonts, and run ArenaTest
+./build.sh --console    # compile, copy fonts, and launch Console mode
+```
+
+**Windows (Command Prompt / PowerShell):**
+```bat
+build.bat               :: compile, copy fonts into out\, and launch GUI
+build.bat --test        :: compile, copy fonts, and run ArenaTest
+build.bat --console     :: compile, copy fonts, and launch Console mode
+```
+
+### Manual Commands (Linux / Git Bash)
+```bash
+mkdir -p out/fonts
+cp resources/fonts/* out/fonts/
+javac -encoding UTF-8 -d out $(find src test -name '*.java')
 java -cp out arena.ui.ElementalArenaFrame
 java -cp out arena.game.ConsoleGame
 java -cp out ArenaTest
 ```
 
-On Windows PowerShell / Command Prompt, pass the `.java` files explicitly to `javac -d out ...` (or use Git Bash for the exact commands above).
+### Font & Audio Notes
+- **Display font**: Uses system-installed **Matisse ITC** if available; otherwise loads the bundled OFL **Caveat Brush** font from the classpath (`/fonts/CaveatBrush-Regular.ttf`, license in `resources/fonts/OFL.txt`). HP numbers and small descriptions remain in readable `SansSerif`. Matisse ITC is never bundled or committed.
+- **Background music**: Press **`M`** or click the top-left **Sound (M)** / **Muted (M)** button to toggle the synthesized ambient track. Works silently if no audio device exists.
+
+### Rendering Performance (Headless Offscreen Benchmark, 180 Frames)
+Static background/ground/rings are cached in a `BufferedImage` (rebuilt only on resize or faction change), fonts/strokes/gradients/alpha composites/hit-flash sprite buffer are reused across frames, and `Toolkit.getDefaultToolkit().sync()` runs after repaints.
+
+| Resolution | Before (avg / p95 / worst) | After (avg / p95 / worst) | Speedup |
+| :--- | ---: | ---: | ---: |
+| **1366 × 768** | 17.02 ms / 19.22 ms / 58.29 ms | **6.98 ms** / 8.56 ms / 13.17 ms | **2.44×** |
+| **1920 × 1080** | 28.62 ms / 32.16 ms / 37.84 ms | **9.83 ms** / 11.30 ms / 20.04 ms | **2.91×** |
+
+Measured on Linux OpenJDK `21.0.13.1` using an offscreen `BufferedImage` (battle frame with action cards, Burning, Frozen, and bonuses active). `-Dsun.java2d.opengl=true` showed negligible difference in headless rendering (`9.61 ms` vs `9.88 ms` avg at 1920×1080) and is therefore not required or recommended without onscreen GL verification.
 
 ## Architecture Overview
 
@@ -176,9 +206,14 @@ src/arena/
   decorator/  FighterDecorator, SharpWeaponDecorator, ShieldDecorator
   strategy/   AIStrategy, RandomStrategy, TacticalStrategy
   game/       BattleEngine, ComputerAI, ConsoleGame          (no Swing/AWT)
-  ui/         ElementalArenaFrame, ArenaCanvas, ArenaAnimator,
+  ui/         ElementalArenaFrame, ArenaCanvas, ArenaAnimator, ArenaAudio,
               ArenaHud, ArenaOverlays, ArenaInputController,
-              HeroRenderer, ThemeColors, UiState              (Swing/Java2D)
+              HeroRenderer, ThemeColors, UiFonts, UiState      (Swing/Java2D/Sound)
+resources/
+  fonts/      CaveatBrush-Regular.ttf, OFL.txt
+.github/
+  workflows/  ci.yml                                           (ubuntu + windows JDK 17)
+build.sh / build.bat
 test/
   ArenaTest.java
 tools/
@@ -195,7 +230,7 @@ docs/
 ## Testing and Balance Results
 
 Run `java -cp out ArenaTest` after compiling. Current results:
-- **Unit & UI tests**: **200 passed, 0 failed** (covers all 5 patterns, legal-action single source of truth, narrowed `Combatant`/`Hero` contract, `FactionRegistry`, `TacticalStrategy`, random start order, resize bounds, and 10 full UI-driven matches).
+- **Unit & UI tests**: **223 passed, 0 failed** (covers all 5 patterns, `ActionResult` attack-vs-burn damage separation, legal-action single source of truth, narrowed `Combatant`/`Hero` contract, `FactionRegistry`, `TacticalStrategy`, random start order, resize bounds, and 10 full UI-driven matches).
 - **100-match seeded simulation** (`RandomStrategy`, alternating start): `100 completed | Fire wins: 43 | Ice wins: 57 | Turns min/avg/max: 7/12.4/18 | Skipped turns: 77`.
 
 ### Balance: Before vs After (10,000 seeded `RandomStrategy` matches per starting order)
