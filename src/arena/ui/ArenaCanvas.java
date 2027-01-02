@@ -53,6 +53,7 @@ public class ArenaCanvas extends JPanel {
     private transient ActionResult pendingResult;
     private final transient ComputerAI computerAI = new ComputerAI();
     private final transient ArenaAnimator animator = new ArenaAnimator(new Random());
+    private final transient ArenaAudio audio = new ArenaAudio();
     private final transient ArenaHud hud = new ArenaHud();
     private final transient ArenaOverlays overlays = new ArenaOverlays();
     private final transient ArenaInputController input = new ArenaInputController(this, hud, overlays);
@@ -105,6 +106,22 @@ public class ArenaCanvas extends JPanel {
 
         loopTimer = new Timer(16, e -> tick());
         loopTimer.start();
+    }
+
+    void startAudio() {
+        audio.start();
+    }
+
+    void stopAudio() {
+        audio.stop();
+    }
+
+    void toggleMute() {
+        audio.toggleMuted();
+    }
+
+    boolean isMuted() {
+        return audio.isMuted();
     }
 
     ScreenMode getScreenMode() {
@@ -376,6 +393,7 @@ public class ArenaCanvas extends JPanel {
         } else if (screenMode == ScreenMode.GAME_OVER) {
             overlays.drawGameOverOverlay(hudG, w, h, scale, engine, playerFaction, input.getHoveredButtonId());
         }
+        hud.drawMuteCornerButton(hudG, scale, input.getHoveredButtonId() == 8, audio.isMuted());
 
         hudG.dispose();
     }

@@ -76,6 +76,11 @@ class ArenaInputController {
         hoveredButtonId = -1;
 
         ScreenMode mode = canvas.getScreenMode();
+        if (hud.getMuteCornerBtn().contains(mx, my)) {
+            hoveredButtonId = 8;
+            canvas.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            return;
+        }
         if (mode == ScreenMode.START) {
             if (overlays.getStartIceBtn().contains(mx, my)) hoveredButtonId = 1;
             else if (overlays.getStartFireBtn().contains(mx, my)) hoveredButtonId = 2;
@@ -131,6 +136,10 @@ class ArenaInputController {
 
     void handleClick(int mx, int my) {
         ScreenMode mode = canvas.getScreenMode();
+        if (hud.getMuteCornerBtn().contains(mx, my)) {
+            canvas.toggleMute();
+            return;
+        }
         if (mode == ScreenMode.START) {
             if (overlays.getEasyBtn().contains(mx, my)) {
                 canvas.setDifficultyStrategy(new RandomStrategy());
@@ -205,6 +214,10 @@ class ArenaInputController {
     }
 
     void handleKeyPressed(int keyCode) {
+        if (keyCode == KeyEvent.VK_M) {
+            canvas.toggleMute();
+            return;
+        }
         if (keyCode == KeyEvent.VK_ESCAPE && canvas.getScreenMode() == ScreenMode.BATTLE) {
             if (canvas.getInputPhase() == InputPhase.CHOOSE_TARGET) {
                 canvas.backToPowerPhase();

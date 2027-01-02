@@ -28,6 +28,7 @@ class ArenaHud {
     private static final String[] CARD_TITLES = {"Strike", "Storm", "Sword", "Shield"};
 
     private RoundRectangle2D restartCornerBtn = new RoundRectangle2D.Double();
+    private RoundRectangle2D muteCornerBtn = new RoundRectangle2D.Double();
     private final RoundRectangle2D[] cardHitboxes = new RoundRectangle2D[4];
 
     private double cachedScale = -1;
@@ -66,8 +67,36 @@ class ArenaHud {
         return restartCornerBtn;
     }
 
+    RoundRectangle2D getMuteCornerBtn() {
+        return muteCornerBtn;
+    }
+
     RoundRectangle2D[] getCardHitboxes() {
         return cardHitboxes;
+    }
+
+    void drawMuteCornerButton(Graphics2D g, double scale, boolean hovered, boolean muted) {
+        ensureFonts(scale);
+        double margin = Math.max(16, 24 * scale);
+        double bw = Math.max(96, 118 * scale);
+        double bh = Math.max(34, 38 * scale);
+        double bx = margin;
+        double by = Math.max(14, 22 * scale);
+        muteCornerBtn = new RoundRectangle2D.Double(bx, by, bw, bh, 18 * scale, 18 * scale);
+
+        g.setColor(hovered ? new Color(56, 68, 92, 235) : new Color(20, 26, 38, 195));
+        g.fill(muteCornerBtn);
+        g.setColor(muted ? new Color(255, 160, 120, 180) : new Color(255, 255, 255, 140));
+        g.setStroke(THIN_STROKE);
+        g.draw(muteCornerBtn);
+
+        g.setFont(restartFont);
+        FontMetrics fm = g.getFontMetrics();
+        String label = muted ? "Muted (M)" : "Sound (M)";
+        g.setColor(muted ? new Color(255, 200, 170) : Color.WHITE);
+        g.drawString(label,
+                (int) (bx + (bw - fm.stringWidth(label)) / 2.0),
+                (int) (by + (bh + fm.getAscent() - fm.getDescent()) / 2.0));
     }
 
     void drawRestartCornerButton(Graphics2D g, int w, double scale, boolean hovered) {
