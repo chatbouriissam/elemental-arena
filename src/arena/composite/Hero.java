@@ -22,6 +22,12 @@ public interface Hero extends Combatant {
 
     int getAttack();
 
+    /**
+     * Estimates incoming damage after any active damage-reduction decorators,
+     * without mutating HP.
+     */
+    int estimateDamage(int amount);
+
     FighterState getState();
 
     void setState(FighterState state);

@@ -2,7 +2,6 @@ package arena.strategy;
 
 import arena.composite.Hero;
 import arena.composite.Team;
-import arena.decorator.ShieldDecorator;
 import arena.model.ActionType;
 import arena.model.GameAction;
 
@@ -47,7 +46,7 @@ public class RandomStrategy implements AIStrategy {
             if (action.type() == ActionType.SINGLE_ATTACK) {
                 Hero actor = active.getMember(action.actorIndex());
                 Hero target = enemy.getMember(action.targetIndex());
-                int estimatedDamage = Math.max(0, actor.getAttack() - (target.hasShield() ? ShieldDecorator.DAMAGE_REDUCTION : 0));
+                int estimatedDamage = target.estimateDamage(actor.getAttack());
                 if (estimatedDamage >= target.getHp()) {
                     return action;
                 }

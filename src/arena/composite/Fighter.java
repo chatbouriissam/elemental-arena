@@ -86,6 +86,11 @@ public class Fighter implements Hero {
     }
 
     @Override
+    public int estimateDamage(int amount) {
+        return Math.max(0, amount);
+    }
+
+    @Override
     public int takeDamage(int amount) {
         if (!isAlive()) {
             return 0;

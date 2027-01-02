@@ -2,7 +2,6 @@ package arena.strategy;
 
 import arena.composite.Hero;
 import arena.composite.Team;
-import arena.decorator.ShieldDecorator;
 import arena.model.ActionType;
 import arena.model.GameAction;
 
@@ -56,7 +55,7 @@ public class TacticalStrategy implements AIStrategy {
                     int halfAtk = actor.getAttack() / 2;
                     boolean wipesTeam = true;
                     for (Hero target : enemy.getMembers()) {
-                        if (target.isAlive() && estimateDamage(halfAtk, target) < target.getHp()) {
+                        if (target.isAlive() && target.estimateDamage(halfAtk) < target.getHp()) {
                             wipesTeam = false;
                             break;
                         }
@@ -75,7 +74,7 @@ public class TacticalStrategy implements AIStrategy {
             if (action.type() == ActionType.SINGLE_ATTACK) {
                 Hero actor = active.getMember(action.actorIndex());
                 Hero target = enemy.getMember(action.targetIndex());
-                int dmg = estimateDamage(actor.getAttack(), target);
+                int dmg = target.estimateDamage(actor.getAttack());
                 if (dmg >= target.getHp()) {
                     int threat = target.getAttack();
                     if (threat > bestKoThreat) {
@@ -114,7 +113,7 @@ public class TacticalStrategy implements AIStrategy {
     }
 
     private double scoreSingleAttack(Hero actor, Hero target) {
-        int dmg = estimateDamage(actor.getAttack(), target);
+        int dmg = target.estimateDamage(actor.getAttack());
         double score = dmg;
         // Bonus for focusing the squishier / higher-attack threat.
         score += target.getAttack() * 0.15;
@@ -137,7 +136,7 @@ public class TacticalStrategy implements AIStrategy {
         int kills = 0;
         for (Hero target : enemy.getMembers()) {
             if (target.isAlive()) {
-                int dmg = estimateDamage(halfAtk, target);
+                int dmg = target.estimateDamage(halfAtk);
                 totalDamage += Math.min(target.getHp(), dmg);
                 if (dmg >= target.getHp()) {
                     kills++;
@@ -166,10 +165,5 @@ public class TacticalStrategy implements AIStrategy {
             return 6.0; // Too late for Shield, or only one enemy remains.
         }
         return 26.0 + hpRatio * 14.0;
-    }
-
-    private int estimateDamage(int rawDamage, Hero target) {
-        int reduction = target.hasShield() ? ShieldDecorator.DAMAGE_REDUCTION : 0;
-        return Math.max(0, rawDamage - reduction);
     }
 }
