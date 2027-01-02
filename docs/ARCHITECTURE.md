@@ -9,8 +9,8 @@
 | `arena.state` | Fighter condition state machine: `FighterState`, `NormalState`, `BurningState`, `FrozenState`. | `arena.composite.Hero` | No |
 | `arena.decorator` | Runtime bonus wrappers: `FighterDecorator`, `SharpWeaponDecorator`, `ShieldDecorator`. | `arena.composite.Hero`, `arena.model`, `arena.state` | No |
 | `arena.factory` | Faction object family & lookup: `FactionFactory`, `FireFactory`, `IceFactory`, `FactionRegistry`. | `arena.composite`, `arena.model` | No |
-| `arena.strategy` | Swappable AI decision algorithms: `AIStrategy`, `RandomStrategy`, `TacticalStrategy`. | `arena.game.BattleEngine`, `arena.composite`, `arena.decorator`, `arena.model` | No |
-| `arena.game` | Rules engine, turn lifecycle, battle log, AI context, and console frontend (`BattleEngine`, `ComputerAI`, `ConsoleGame`). | `arena.model`, `arena.composite`, `arena.factory`, `arena.decorator`, `arena.strategy` | No |
+| `arena.strategy` | Swappable AI decision algorithms and read-only battle view: `BattleView`, `AIStrategy`, `RandomStrategy`, `TacticalStrategy`. | `arena.composite`, `arena.model` | No |
+| `arena.game` | Rules engine, structured turn outcomes, turn lifecycle, battle log, AI context, and console frontend (`BattleEngine`, `ActionResult`, `ComputerAI`, `ConsoleGame`). | `arena.model`, `arena.composite`, `arena.factory`, `arena.decorator`, `arena.strategy` | No |
 | `arena.ui` | Full-screen Swing/Java2D frontend split into focused classes: `ElementalArenaFrame`, `ArenaCanvas`, `ArenaAnimator`, `ArenaHud`, `ArenaOverlays`, `ArenaInputController`, `HeroRenderer`, `ThemeColors`, `UiState`. | `arena.game`, `arena.strategy`, `arena.factory`, `arena.composite`, `arena.model` | Yes |
 
 ### Split UI Responsibilities (`arena.ui`)
@@ -47,6 +47,7 @@ classDiagram
     class Hero {
         <<interface>>
         +getAttack() int
+        +estimateDamage(amount int) int
         +getState() FighterState
         +hasSharpWeapon() boolean
         +hasShield() boolean
@@ -68,19 +69,24 @@ classDiagram
     class FighterState {
         <<interface>>
     }
+    class BattleView {
+        <<interface>>
+    }
     class AIStrategy {
         <<interface>>
     }
 
     Combatant <|-- Hero
     Combatant <|.. Team
+    Team o-- Hero
     Hero <|.. Fighter
     Hero <|.. FighterDecorator
-    Team o-- Hero
     FighterDecorator o-- Hero
     Fighter o-- FighterState
     BattleEngine o-- Team
+    BattleView <|.. BattleEngine
     BattleEngine ..> FactionFactory
+    AIStrategy ..> BattleView
     ComputerAI o-- AIStrategy
 ```
 
@@ -173,6 +179,8 @@ sequenceDiagram
 
 ## Fighter State Diagram
 
+> **Note:** `Defeated` is **not** a `FighterState` class — it is an HP check (`Fighter.getStateName()` returns `isAlive() ? state.getName() : "Defeated"`, and `isAlive()` guards in `Fighter` prevent defeated heroes from acting or taking status ticks).
+
 ```mermaid
 stateDiagram-v2
     [*] --> Normal
@@ -201,11 +209,15 @@ stateDiagram-v2
 ## Extension Guide (Exact Files to Edit)
 
 ### Add a New Faction (e.g., Lightning)
-1. Add the enum constant in `src/arena/model/Faction.java`.
+1. Add the enum constant in `src/arena/model/Faction.java` (and update `opposite()` if supporting more than 2 factions).
 2. Create `src/arena/factory/LightningFactory.java` implementing `arena.factory.FactionFactory` (fighters, weapons, `ElementalEffect`, and pure `FactionTheme`).
 3. Register it in `src/arena/factory/FactionRegistry.java` (`register(new LightningFactory());`).
-4. Optionally add custom weapon/helm/emblem painters for its `theme.key()` in `src/arena/ui/HeroRenderer.java` (fallback painters already prevent crashes).
-5. `BattleEngine`, `Team`, `ArenaHud`, and `ArenaAnimator` require **zero changes** (note: `Faction.opposite()` currently assumes 2 opposing factions — update matchup selection if adding 3+ factions).
+4. Add its start-screen button in `src/arena/ui/ArenaOverlays.java` (`startIceBtn` / `startFireBtn` currently hardcode `Faction.ICE` and `Faction.FIRE`).
+5. Handle clicks on the new button in `src/arena/ui/ArenaInputController.java` (currently hardcodes `Faction.ICE` and `Faction.FIRE`).
+6. Add the choice in `src/arena/game/ConsoleGame.java` (`askFaction` currently prompts only `1 = Fire, 2 = Ice`).
+7. Optionally add custom weapon/helm/emblem painters for its `theme.key()` in `src/arena/ui/HeroRenderer.java` (fallback painters exist).
+8. Optionally change the default `playerFaction` in `src/arena/ui/ArenaCanvas.java` (defaults to `Faction.ICE`).
+9. `BattleEngine.buildTeam(...)`, `Team`, `ArenaHud`, and `ArenaAnimator` require **zero changes**.
 
 ### Add a New Status State (e.g., Poisoned)
 1. Create `src/arena/state/PoisonedState.java` implementing `arena.state.FighterState`.
@@ -216,9 +228,10 @@ stateDiagram-v2
 ### Add a New Bonus Decorator (e.g., Life Steal or Power Ring)
 1. Create `src/arena/decorator/PowerRingDecorator.java` extending `arena.decorator.FighterDecorator`.
 2. Add the action constant to `src/arena/model/ActionType.java` and factory helper to `src/arena/model/GameAction.java`.
-3. Add a `hasPowerRing()` query to `src/arena/composite/Hero.java`, `Fighter.java`, and `FighterDecorator.java`.
-4. Wire the action case in `BattleEngine.isActionAllowed(...)` and `BattleEngine.executeAction(...)`.
-5. Add a card entry/icon in `src/arena/ui/ArenaHud.java` and `src/arena/ui/HeroRenderer.java`.
+3. Add a `hasPowerRing()` query to `src/arena/composite/Hero.java`, `src/arena/composite/Fighter.java`, and `src/arena/decorator/FighterDecorator.java`.
+4. Wire the action case in `src/arena/game/BattleEngine.java` (`isActionAllowed(...)` and `executeAction(...)`).
+5. Expose the action in `src/arena/game/ConsoleGame.java` (`askPlayerAction`).
+6. Add a card entry/icon in `src/arena/ui/ArenaHud.java` and `src/arena/ui/HeroRenderer.java`.
 
 ### Add a New AI Strategy (e.g., Defensive)
 1. Create `src/arena/strategy/DefensiveStrategy.java` implementing `arena.strategy.AIStrategy`.

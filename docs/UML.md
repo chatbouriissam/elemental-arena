@@ -1,6 +1,7 @@
 # Elemental Arena — UML Class Diagram
 
 Generated directly from the final source code under `src/arena/`.
+Note: `Defeated` is an HP check (`Fighter.getStateName()` checks `isAlive()`), not a `FighterState` class. `Team` holds `List<Hero>` (1-level Composite).
 
 ```mermaid
 classDiagram
@@ -97,6 +98,7 @@ classDiagram
             +getRole() FighterRole
             +getWeapon() Weapon
             +getAttack() int
+            +estimateDamage(amount int) int
             +getState() FighterState
             +setState(state FighterState) void
             +getStateName() String
@@ -127,6 +129,7 @@ classDiagram
             -teamAttackCooldown int
             -teamAttackUsedThisTurn boolean
             -freezeImmune boolean
+            +estimateDamage(amount int) int
             +takeDamage(amount int) int
             +canAct() boolean
             +tickTeamAttackCooldown() void
@@ -201,6 +204,7 @@ classDiagram
             <<abstract>>
             #wrapped Hero
             +getWrapped() Hero
+            +estimateDamage(amount int) int
             #appendBonus(existing String, bonus String) String
         }
         class SharpWeaponDecorator {
@@ -210,30 +214,62 @@ classDiagram
         }
         class ShieldDecorator {
             +DAMAGE_REDUCTION int$
+            +estimateDamage(amount int) int
             +takeDamage(amount int) int
             +hasShield() boolean
         }
     }
 
     namespace strategy {
+        class BattleView {
+            <<interface>>
+            +getActiveTeam() Team
+            +getEnemyTeam() Team
+            +getLegalActions() List~GameAction~
+        }
         class AIStrategy {
             <<interface>>
             +getName() String
-            +chooseAction(engine BattleEngine) GameAction
+            +chooseAction(view BattleView) GameAction
         }
         class RandomStrategy {
             -random Random
             +getName() String
-            +chooseAction(engine BattleEngine) GameAction
+            +chooseAction(view BattleView) GameAction
         }
         class TacticalStrategy {
             -random Random
             +getName() String
-            +chooseAction(engine BattleEngine) GameAction
+            +chooseAction(view BattleView) GameAction
         }
     }
 
     namespace game {
+        class ActionResult {
+            <<record>>
+            +action() GameAction
+            +actorName() String
+            +actorIsPlayer() boolean
+            +targetsHit() boolean[]
+            +directDamage() int[]
+            +totalDirectDamage() int
+            +defeatedByAttack() boolean[]
+            +targetStateAfterHit() String
+            +statusChanged() boolean
+            +turnStartDamages() List~TurnStartDamage~
+            +turnSkipped() boolean
+            +wasTargetHit(targetIndex int) boolean
+            +directDamageFor(targetIndex int) int
+            +wasDefeatedByAttack(targetIndex int) boolean
+        }
+        class TurnStartDamage {
+            <<record>>
+            +isPlayerSide() boolean
+            +heroIndex() int
+            +heroName() String
+            +stateName() String
+            +damage() int
+        }
         class BattleEngine {
             -random Random
             -playerTeam Team
@@ -246,7 +282,16 @@ classDiagram
             +createFactory(faction Faction)$ FactionFactory
             +startNewMatch(playerFaction Faction) void
             +startNewMatch(playerFaction Faction, boolean playerStarts) void
-            +executeAction(action GameAction) void
+            +getPlayerTeam() Team
+            +getComputerTeam() Team
+            +getActiveTeam() Team
+            +getEnemyTeam() Team
+            +isPlayerTurn() boolean
+            +getTurnNumber() int
+            +isGameOver() boolean
+            +getWinner() Team
+            +getBattleLog() List~String~
+            +executeAction(action GameAction) ActionResult
             +isActionAllowed(actorIndex int, type ActionType) boolean
             +getLegalActions() List~GameAction~
         }
@@ -254,7 +299,7 @@ classDiagram
             -strategy AIStrategy
             +getStrategy() AIStrategy
             +setStrategy(strategy AIStrategy) void
-            +chooseAction(engine BattleEngine) GameAction
+            +chooseAction(view BattleView) GameAction
         }
         class ConsoleGame {
             +main(args String[])$ void
@@ -272,14 +317,20 @@ classDiagram
             +toColor(rgb Rgb, alpha int)$ Color
         }
         class ArenaCanvas {
+            -serialVersionUID long$
             -screenMode ScreenMode
             -inputPhase InputPhase
+            -playerFaction Faction
             -engine BattleEngine
+            -pendingResult ActionResult
             -computerAI ComputerAI
             -animator ArenaAnimator
             -hud ArenaHud
             -overlays ArenaOverlays
             -input ArenaInputController
+            -selectedHeroIndex int
+            -enemyDelayTimer double
+            -lastTickNanos long
             -loopTimer Timer
         }
         class ArenaAnimator
@@ -329,7 +380,11 @@ classDiagram
 
     AIStrategy <|.. RandomStrategy
     AIStrategy <|.. TacticalStrategy
+    AIStrategy ..> BattleView : reads
     ComputerAI o-- AIStrategy
+    BattleView <|.. BattleEngine
+    ActionResult *-- "0..*" TurnStartDamage
+    BattleEngine ..> ActionResult : returns
 
     BattleEngine o-- "2" Team
     BattleEngine ..> FactionRegistry : resolves factory
@@ -347,6 +402,8 @@ classDiagram
     ArenaCanvas *-- ArenaInputController
     ArenaCanvas --> BattleEngine : drives
     ArenaCanvas --> ComputerAI : uses
+    ArenaCanvas ..> ActionResult : displays
+    ArenaAnimator ..> ActionResult : animates
     ArenaCanvas ..> HeroRenderer : renders
     ArenaCanvas ..> ThemeColors : converts themes
     ThemeColors ..> FactionRegistry : reads theme
