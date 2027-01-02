@@ -54,6 +54,10 @@ public class CaptureScreenshots {
         Object animatorObj = animatorF.get(canvas);
         Method syncStats = animatorObj.getClass().getDeclaredMethod("syncDisplayedStatsImmediately", BattleEngine.class);
         syncStats.setAccessible(true);
+        Method showEvent = animatorObj.getClass().getDeclaredMethod("showEvent", String.class);
+        showEvent.setAccessible(true);
+        Method resetForMatch = animatorObj.getClass().getDeclaredMethod("resetForMatch", BattleEngine.class, Faction.class);
+        resetForMatch.setAccessible(true);
 
         Field inputF = ArenaCanvas.class.getDeclaredField("input");
         inputF.setAccessible(true);
@@ -78,7 +82,8 @@ public class CaptureScreenshots {
         BattleEngine engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.FIRE, true);
         setPlayerChooseHero(canvas, inputPhaseF);
-        syncStats.invoke(animatorObj, engine);
+        resetForMatch.invoke(animatorObj, engine, Faction.FIRE);
+        showEvent.invoke(animatorObj, "You move first!");
         advanceTicks(canvas, tick, lastTickF, 6);
         save(canvas, "02-battle-start.png");
 
@@ -101,7 +106,7 @@ public class CaptureScreenshots {
         engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.ICE, true);
         setPlayerChooseHero(canvas, inputPhaseF);
-        syncStats.invoke(animatorObj, engine);
+        resetForMatch.invoke(animatorObj, engine, Faction.ICE);
         advanceTicks(canvas, tick, lastTickF, 3);
         executeAnim.invoke(canvas, GameAction.singleAttack(1, 0), true); // Ice Mage freezes Fire Warrior
         advanceTicks(canvas, tick, lastTickF, 12);
@@ -112,7 +117,7 @@ public class CaptureScreenshots {
         engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.FIRE, true);
         setPlayerChooseHero(canvas, inputPhaseF);
-        syncStats.invoke(animatorObj, engine);
+        resetForMatch.invoke(animatorObj, engine, Faction.FIRE);
         // Turn 1: Fire Warrior equips Sharp Weapon
         engine.executeAction(GameAction.sharpWeapon(0));
         // Turn 2: Ice Warrior equips Sharp Weapon
@@ -137,7 +142,7 @@ public class CaptureScreenshots {
         engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.FIRE, true);
         setPlayerChooseHero(canvas, inputPhaseF);
-        syncStats.invoke(animatorObj, engine);
+        resetForMatch.invoke(animatorObj, engine, Faction.FIRE);
         executeAnim.invoke(canvas, GameAction.teamAttack(1), true); // Fire Mage unleashes Storm
         advanceTicks(canvas, tick, lastTickF, 11); // mid-wave impact!
         save(canvas, "07-storm.png");
