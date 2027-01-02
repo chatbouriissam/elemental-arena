@@ -642,15 +642,15 @@ public final class HeroRenderer {
      */
     public static void drawOverheadHud(Graphics2D g, Hero hero, double cx, double topY,
                                        double scale, double displayedHp, double time) {
-        double barW = 142 * scale;
-        double barH = 16 * scale;
-        double iconR = 14 * scale;
+        double barW = 148 * scale;
+        double barH = 20 * scale;
+        double iconR = 15 * scale;
         double barX = cx - barW / 2 - iconR * 0.6;
-        double barY = topY + 22 * scale;
+        double barY = topY + 24 * scale;
 
-        // Name label with soft dark shadow for high contrast against any sky.
-        Font nameFont = NAME_FONT_CACHE.computeIfAbsent(Math.max(12, (int) (16 * scale)),
-                s -> UiFonts.readable(Font.BOLD, s));
+        // Name label with soft dark shadow for high contrast against twilight sky.
+        Font nameFont = NAME_FONT_CACHE.computeIfAbsent(Math.max(16, (int) (21 * scale)),
+                s -> UiFonts.display(s));
         g.setFont(nameFont);
         FontMetrics fm = g.getFontMetrics();
         String name = hero.getName();
@@ -689,8 +689,8 @@ public final class HeroRenderer {
         g.draw(new RoundRectangle2D.Double(barX - 1, barY - 1, barW + 2, barH + 2, 10 * scale, 10 * scale));
 
         // Crisp numeric HP inside bar.
-        Font hpFont = HP_FONT_CACHE.computeIfAbsent(Math.max(10, (int) (11 * scale)),
-                s -> UiFonts.readable(Font.BOLD, s));
+        Font hpFont = HP_FONT_CACHE.computeIfAbsent(Math.max(14, (int) (16 * scale)),
+                s -> UiFonts.display(s));
         g.setFont(hpFont);
         FontMetrics hfm = g.getFontMetrics();
         String hpText = hero.getHp() + "/" + hero.getMaxHp();

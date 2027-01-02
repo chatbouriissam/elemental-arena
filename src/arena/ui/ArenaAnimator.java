@@ -68,7 +68,7 @@ class ArenaAnimator {
     private final Point2D.Double waveCenter = new Point2D.Double(0, 0);
 
     private Font floatFont(int size) {
-        return floatFontCache.computeIfAbsent(size, s -> UiFonts.readable(Font.BOLD, s));
+        return floatFontCache.computeIfAbsent(size, s -> UiFonts.display(Math.max(22, Math.round(s * 1.18f))));
     }
 
     private BasicStroke strokeOf(float width) {

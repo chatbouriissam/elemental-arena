@@ -51,13 +51,13 @@ class ArenaHud {
             return;
         }
         cachedScale = scale;
-        restartFont = UiFonts.display(Math.max(15, (float) (17 * scale)));
-        bannerFont = UiFonts.display(Math.max(22, (float) (32 * scale)));
-        eventFont = UiFonts.readable(Font.BOLD, Math.max(13, (float) (16 * scale)));
-        cardTitleFont = UiFonts.display(Math.max(17, (float) (22 * scale)));
-        cardDescFont = UiFonts.readable(Font.PLAIN, Math.max(11, (float) (12.5 * scale)));
-        cardStampFont = UiFonts.readable(Font.BOLD, Math.max(10, (float) (11 * scale)));
-        badgeFont = UiFonts.readable(Font.BOLD, Math.max(12, (float) (15 * scale)));
+        restartFont = UiFonts.display(Math.max(16, (float) (19 * scale)));
+        bannerFont = UiFonts.display(Math.max(24, (float) (34 * scale)));
+        eventFont = UiFonts.display(Math.max(17, (float) (21 * scale)));
+        cardTitleFont = UiFonts.display(Math.max(19, (float) (24 * scale)));
+        cardDescFont = UiFonts.display(Math.max(14, (float) (16.5 * scale)));
+        cardStampFont = UiFonts.display(Math.max(13, (float) (14.5 * scale)));
+        badgeFont = UiFonts.display(Math.max(14, (float) (18 * scale)));
         bannerStroke = new BasicStroke((float) (3.0 * scale));
         cardHoverStroke = new BasicStroke((float) (3.5 * scale));
         cardNormalStroke = new BasicStroke((float) (2.2 * scale));
@@ -257,7 +257,7 @@ class ArenaHud {
             g.setFont(eventFont);
             FontMetrics efm = g.getFontMetrics();
             double mw = efm.stringWidth(lastEventMessage) + 34 * scale;
-            double mh = 34 * scale;
+            double mh = 38 * scale;
             double mx = (w - mw) / 2;
             double my = by + bannerH + 10 * scale;
             g.setColor(new Color(12, 16, 24, 195));
@@ -287,8 +287,8 @@ class ArenaHud {
         double margin = Math.max(14, 20 * scale);
         double gap = Math.max(10, 16 * scale);
         double maxCardW = (w - margin * 2 - gap * 3) / 4.0;
-        double cardW = Math.min(204 * scale, maxCardW);
-        double cardH = Math.max(96, 114 * scale);
+        double cardW = Math.min(224 * scale, maxCardW);
+        double cardH = Math.max(104, 122 * scale);
         double totalW = cardW * 4 + gap * 3;
         double startX = Math.max(margin, (w - totalW) / 2);
         double baseY = Math.max(margin, h - cardH - Math.max(14, 24 * scale));

@@ -40,13 +40,13 @@ class ArenaOverlays {
             return;
         }
         cachedScale = scale;
-        titleFont = UiFonts.display(Math.max(44, (float) (76 * scale)));
-        subtitleFont = UiFonts.readable(Font.PLAIN, Math.max(15, (float) (21 * scale)));
-        labelFont = UiFonts.readable(Font.BOLD, Math.max(12, (float) (14 * scale)));
-        diffBtnFont = UiFonts.display(Math.max(18, (float) (23 * scale)));
-        gameOverTitleFont = UiFonts.display(Math.max(54, (float) (92 * scale)));
-        gameOverSubFont = UiFonts.readable(Font.PLAIN, Math.max(16, (float) (22 * scale)));
-        bigBtnFont = UiFonts.display(Math.max(20, (float) (28 * scale)));
+        titleFont = UiFonts.display(Math.max(46, (float) (78 * scale)));
+        subtitleFont = UiFonts.display(Math.max(20, (float) (26 * scale)));
+        labelFont = UiFonts.display(Math.max(17, (float) (20 * scale)));
+        diffBtnFont = UiFonts.display(Math.max(20, (float) (25 * scale)));
+        gameOverTitleFont = UiFonts.display(Math.max(56, (float) (94 * scale)));
+        gameOverSubFont = UiFonts.display(Math.max(21, (float) (28 * scale)));
+        bigBtnFont = UiFonts.display(Math.max(22, (float) (30 * scale)));
         selectedStroke = new BasicStroke((float) (3.0 * scale));
         normalStroke = new BasicStroke((float) (1.8 * scale));
         hoverBtnStroke = new BasicStroke((float) (3.5 * scale));
