@@ -8,6 +8,7 @@ import arena.factory.FactionFactory;
 import arena.factory.FactionRegistry;
 import arena.factory.FireFactory;
 import arena.factory.IceFactory;
+import arena.game.ActionResult;
 import arena.game.BattleEngine;
 import arena.game.ComputerAI;
 import arena.model.ActionType;
@@ -48,6 +49,7 @@ public class ArenaTest {
         testDecoratorSurvivesStateChangesAndDamage();
         testShieldReducesBurnThroughOuterDecorator();
         testEngineFactionChoiceAndSingleAttack();
+        testActionResultSeparatesAttackAndBurnDamage();
         testEngineTeamAttackRules();
         testEngineBonusOncePerFighter();
         testEngineLegalActionsSingleSourceOfTruth();
@@ -317,6 +319,53 @@ public class ArenaTest {
         checkEquals(42, fireWarrior.getHp(), "Fire Warrior takes 38 damage from Ice Mage");
         checkEquals("Frozen", fireWarrior.getStateName(), "Fire Warrior is Frozen on Fire's turn");
         check(!fireWarrior.canAct(), "Frozen Fire Warrior cannot act");
+    }
+
+    private static void testActionResultSeparatesAttackAndBurnDamage() {
+        // 1. Single Fire attack (30) + immediate next-turn burn tick (14) must be reported separately.
+        BattleEngine engine = new BattleEngine(Faction.FIRE, true);
+        ActionResult strike = engine.executeAction(GameAction.singleAttack(0, 0));
+        checkEquals(30, strike.directDamageFor(0), "ActionResult reports direct strike damage (30), not 44");
+        checkEquals(30, strike.totalDirectDamage(), "ActionResult totalDirectDamage is 30");
+        check(strike.wasTargetHit(0), "Target 0 marked as hit");
+        check(!strike.wasDefeatedByAttack(0), "Target 0 not defeated by strike");
+        check(strike.statusChanged(), "Strike changed target state");
+        checkEquals("Burning", strike.targetStateAfterHit(), "Target state after hit is Burning");
+        check(!strike.turnSkipped(), "Enemy turn was not skipped");
+        checkEquals(1, strike.turnStartDamages().size(), "One turn-start burn tick reported");
+        ActionResult.TurnStartDamage burnTick = strike.turnStartDamages().get(0);
+        checkEquals(BurningState.BURN_DAMAGE, burnTick.damage(), "Burn tick damage reported separately (14)");
+        checkEquals("Ice Warrior", burnTick.heroName(), "Burn tick identifies hero");
+        check(!burnTick.isPlayerSide(), "Burn tick occurred on computer side");
+        checkEquals("Burning", burnTick.stateName(), "Burn tick records Burning state");
+        checkEquals(80 - 30 - BurningState.BURN_DAMAGE, engine.getComputerTeam().getMember(0).getHp(),
+                "Engine HP still reflects both 30 hit and 14 burn");
+
+        // 2. Storm against a burning enemy separates Storm damage from the enemy's burn tick.
+        BattleEngine stormEngine = new BattleEngine(Faction.FIRE, true);
+        stormEngine.getComputerTeam().getMember(0).applyBurn();
+        ActionResult storm = stormEngine.executeAction(GameAction.teamAttack(1)); // Fire Mage Storm: 19 each
+        checkEquals(19, storm.directDamageFor(0), "Storm direct damage on Ice Warrior is 19");
+        checkEquals(19, storm.directDamageFor(1), "Storm direct damage on Ice Mage is 19");
+        checkEquals(38, storm.totalDirectDamage(), "Storm total direct damage is 38");
+        checkEquals(1, storm.turnStartDamages().size(), "Burn tick after Storm reported separately");
+        checkEquals(BurningState.BURN_DAMAGE, storm.turnStartDamages().get(0).damage(),
+                "Burn tick after Storm is 14");
+
+        // 3. Target surviving attack at low HP and dying to burn is NOT flagged defeatedByAttack.
+        BattleEngine burnKoEngine = new BattleEngine(Faction.FIRE, true);
+        burnKoEngine.getComputerTeam().getMember(0).takeDamage(40); // 40 HP left
+        ActionResult burnKo = burnKoEngine.executeAction(GameAction.singleAttack(0, 0)); // 30 hit -> 10 HP, then 14 burn -> 0 HP
+        checkEquals(30, burnKo.directDamageFor(0), "Direct damage before burn KO is 30");
+        check(!burnKo.wasDefeatedByAttack(0), "Target survived the strike itself before burn tick");
+        check(!burnKoEngine.getComputerTeam().getMember(0).isAlive(), "Target defeated after burn tick");
+        checkEquals(10, burnKo.turnStartDamages().get(0).damage(), "Burn tick clamped to remaining 10 HP");
+
+        // 4. Frozen skip sets turnSkipped flag on ActionResult.
+        BattleEngine skipEngine = new BattleEngine(Faction.ICE, true);
+        skipEngine.getComputerTeam().getMember(0).takeDamage(FighterRole.WARRIOR.getMaxHp());
+        ActionResult skip = skipEngine.executeAction(GameAction.singleAttack(0, 1));
+        check(skip.turnSkipped(), "ActionResult reports turnSkipped when all enemies are frozen");
     }
 
     private static void testEngineTeamAttackRules() {

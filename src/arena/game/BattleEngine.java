@@ -179,8 +179,11 @@ public class BattleEngine {
 
     /**
      * Executes one validated action for the active team and advances to the next playable turn.
+     *
+     * @return structured outcome separating direct attack damage from subsequent start-of-turn
+     * status ticks and turn skips
      */
-    public void executeAction(GameAction action) {
+    public ActionResult executeAction(GameAction action) {
         if (gameOver) {
             throw new IllegalStateException("The match is already over.");
         }
@@ -195,13 +198,34 @@ public class BattleEngine {
         Team active = getActiveTeam();
         Team enemy = getEnemyTeam();
         Hero actor = active.getMember(action.actorIndex());
+        String actorName = actor.getName();
+        boolean actorIsPlayer = playerTurn;
+
+        boolean[] targetsHit = new boolean[enemy.size()];
+        int[] directDamage = new int[enemy.size()];
+        boolean[] defeatedByAttack = new boolean[enemy.size()];
+        int totalDirectDamage = 0;
+        String targetStateAfterHit = "";
+        boolean statusChanged = false;
 
         switch (action.type()) {
-            case SINGLE_ATTACK:
-                performSingleAttack(actor, enemy, action.targetIndex());
+            case SINGLE_ATTACK: {
+                int targetIndex = action.targetIndex();
+                String prevState = (targetIndex >= 0 && targetIndex < enemy.size())
+                        ? enemy.getMember(targetIndex).getStateName()
+                        : "";
+                int dealt = performSingleAttack(actor, enemy, targetIndex);
+                targetsHit[targetIndex] = true;
+                directDamage[targetIndex] = dealt;
+                totalDirectDamage = dealt;
+                Hero target = enemy.getMember(targetIndex);
+                defeatedByAttack[targetIndex] = !target.isAlive();
+                targetStateAfterHit = target.getStateName();
+                statusChanged = target.isAlive() && !targetStateAfterHit.equals(prevState);
                 break;
+            }
             case TEAM_ATTACK:
-                performTeamAttack(actor, enemy);
+                totalDirectDamage = performTeamAttack(actor, enemy, targetsHit, directDamage, defeatedByAttack);
                 break;
             case SHARP_WEAPON:
                 active.replaceMember(action.actorIndex(), new SharpWeaponDecorator(actor));
@@ -216,10 +240,25 @@ public class BattleEngine {
                 break;
         }
 
-        finishCurrentTurn();
+        List<ActionResult.TurnStartDamage> turnStartDamages = new ArrayList<>();
+        boolean turnSkipped = finishCurrentTurn(turnStartDamages);
+
+        return new ActionResult(
+                action,
+                actorName,
+                actorIsPlayer,
+                targetsHit,
+                directDamage,
+                totalDirectDamage,
+                defeatedByAttack,
+                targetStateAfterHit,
+                statusChanged,
+                turnStartDamages,
+                turnSkipped
+        );
     }
 
-    private void performSingleAttack(Hero actor, Team enemy, int targetIndex) {
+    private int performSingleAttack(Hero actor, Team enemy, int targetIndex) {
         if (targetIndex < 0 || targetIndex >= enemy.size()) {
             throw new IllegalArgumentException("Invalid target index: " + targetIndex);
         }
@@ -241,18 +280,20 @@ public class BattleEngine {
                 log(effectMsg);
             }
         }
+        return actualDamage;
     }
 
-    private void performTeamAttack(Hero actor, Team enemy) {
+    private int performTeamAttack(Hero actor, Team enemy, boolean[] targetsHit,
+                                  int[] directDamage, boolean[] defeatedByAttack) {
         int halfDamage = actor.getAttack() / 2;
         actor.markTeamAttackUsed();
 
-        // Snapshot living enemies solely to report any newly defeated fighters in the log.
-        List<Hero> previouslyLiving = new ArrayList<>();
-        for (Hero member : enemy.getMembers()) {
-            if (member.isAlive()) {
-                previouslyLiving.add(member);
-            }
+        // Snapshot living enemies solely to report direct damage and newly defeated fighters.
+        int[] beforeHp = new int[enemy.size()];
+        for (int i = 0; i < enemy.size(); i++) {
+            Hero member = enemy.getMember(i);
+            beforeHp[i] = member.getHp();
+            targetsHit[i] = member.isAlive();
         }
 
         // Composite pattern in action: treat the entire Team as a single Combatant.
@@ -262,32 +303,63 @@ public class BattleEngine {
         log(actor.getName() + " unleashes a Team Attack for " + halfDamage
                 + " raw damage per enemy (" + totalActualDamage + " total damage dealt).");
 
-        for (Hero member : previouslyLiving) {
-            if (!member.isAlive()) {
-                log(member.getName() + " is defeated!");
+        for (int i = 0; i < enemy.size(); i++) {
+            if (targetsHit[i]) {
+                Hero member = enemy.getMember(i);
+                directDamage[i] = Math.max(0, beforeHp[i] - member.getHp());
+                if (!member.isAlive()) {
+                    defeatedByAttack[i] = true;
+                    log(member.getName() + " is defeated!");
+                }
             }
         }
+        return totalActualDamage;
     }
 
     private void beginCurrentTurn() {
+        beginCurrentTurn(new ArrayList<>());
+    }
+
+    private boolean beginCurrentTurn(List<ActionResult.TurnStartDamage> turnStartDamages) {
+        boolean anySkipped = false;
         int safety = 0;
         while (!gameOver && safety < 4) {
             safety++;
             Team active = getActiveTeam();
+            boolean isPlayerSide = playerTurn;
             log("--- Turn " + turnNumber + ": " + active.getName() + " ---");
+
+            int size = active.size();
+            int[] beforeHp = new int[size];
+            String[] stateBefore = new String[size];
+            for (int i = 0; i < size; i++) {
+                Hero member = active.getMember(i);
+                beforeHp[i] = member.getHp();
+                stateBefore[i] = member.getStateName();
+            }
 
             for (String msg : active.onTurnStart()) {
                 log(msg);
             }
 
+            for (int i = 0; i < size; i++) {
+                Hero member = active.getMember(i);
+                int delta = beforeHp[i] - member.getHp();
+                if (delta > 0) {
+                    turnStartDamages.add(new ActionResult.TurnStartDamage(
+                            isPlayerSide, i, member.getName(), stateBefore[i], delta));
+                }
+            }
+
             if (checkVictory()) {
-                return;
+                return anySkipped;
             }
 
             if (active.canAct()) {
-                return;
+                return anySkipped;
             }
 
+            anySkipped = true;
             log(active.getName() + " has no living fighter able to act — turn skipped!");
             for (String msg : active.onTurnEnd()) {
                 log(msg);
@@ -295,7 +367,7 @@ public class BattleEngine {
             active.tickTeamAttackCooldown();
 
             if (checkVictory()) {
-                return;
+                return anySkipped;
             }
             playerTurn = !playerTurn;
             turnNumber++;
@@ -305,11 +377,12 @@ public class BattleEngine {
             getActiveTeam().onTurnEnd();
             getActiveTeam().tickTeamAttackCooldown();
         }
+        return anySkipped;
     }
 
-    private void finishCurrentTurn() {
+    private boolean finishCurrentTurn(List<ActionResult.TurnStartDamage> turnStartDamages) {
         if (checkVictory()) {
-            return;
+            return false;
         }
         Team active = getActiveTeam();
         for (String msg : active.onTurnEnd()) {
@@ -317,11 +390,11 @@ public class BattleEngine {
         }
         active.tickTeamAttackCooldown();
         if (checkVictory()) {
-            return;
+            return false;
         }
         playerTurn = !playerTurn;
         turnNumber++;
-        beginCurrentTurn();
+        return beginCurrentTurn(turnStartDamages);
     }
 
     private boolean checkVictory() {
