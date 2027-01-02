@@ -101,7 +101,7 @@ classDiagram
 sequenceDiagram
     actor Player
     participant Engine as BattleEngine
-    participant Actor as Hero (actor)
+    participant Attacker as Hero (actor)
     participant Target as Hero (target / decorators)
     participant Weapon as Weapon
     participant Effect as ElementalEffect
@@ -109,11 +109,11 @@ sequenceDiagram
 
     Player->>Engine: executeAction(GameAction.singleAttack(i, j))
     Engine->>Engine: isActionAllowed(i, SINGLE_ATTACK)
-    Engine->>Actor: getAttack()
+    Engine->>Attacker: getAttack()
     Engine->>Target: takeDamage(rawDamage)
     Note over Target: ShieldDecorator subtracts 8 if present
     alt Target still alive
-        Engine->>Actor: getWeapon()
+        Engine->>Attacker: getWeapon()
         Engine->>Weapon: applySingleAttackEffect(target)
         Weapon->>Effect: apply(target)
         Effect->>Target: applyBurn() / applyFreeze()
@@ -128,16 +128,16 @@ sequenceDiagram
 sequenceDiagram
     actor Player
     participant Engine as BattleEngine
-    participant Actor as Hero (actor)
+    participant Attacker as Hero (actor)
     participant Team as Team (as Combatant)
     participant Member1 as Hero 0
     participant Member2 as Hero 1
 
     Player->>Engine: executeAction(GameAction.teamAttack(i))
     Engine->>Engine: isActionAllowed(i, TEAM_ATTACK)
-    Engine->>Actor: getAttack() / 2
-    Engine->>Actor: markTeamAttackUsed()
-    Note over Actor: Sets cooldown = 2 turns
+    Engine->>Attacker: getAttack() / 2
+    Engine->>Attacker: markTeamAttackUsed()
+    Note over Attacker: Sets cooldown = 2 turns
     Engine->>Team: enemyComposite.takeDamage(halfDamage)
     Team->>Member1: takeDamage(halfDamage) (if alive)
     Team->>Member2: takeDamage(halfDamage) (if alive)
