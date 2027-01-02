@@ -123,8 +123,81 @@ class ArenaHud {
                 (int) (by + (bh + fm.getAscent() - fm.getDescent()) / 2.0));
     }
 
+    void drawMatchIntro(Graphics2D g, int w, int h, double scale, double introElapsed,
+                        boolean playerStarts, Faction playerFaction) {
+        ensureFonts(scale);
+        g.setColor(new Color(8, 12, 22, 130));
+        g.fillRect(0, 0, w, h);
+
+        double cx = w / 2.0;
+        double cy = h * 0.44;
+        String headline;
+        Color color;
+
+        if (introElapsed < ArenaCanvas.INTRO_VS_END) {
+            headline = "FIRE vs ICE";
+            color = new Color(255, 224, 122);
+        } else if (introElapsed < ArenaCanvas.INTRO_COIN_END) {
+            double p = (introElapsed - ArenaCanvas.INTRO_VS_END)
+                    / (ArenaCanvas.INTRO_COIN_END - ArenaCanvas.INTRO_VS_END);
+            Faction startingFaction = playerStarts ? playerFaction : playerFaction.opposite();
+            double spins = 4.0;
+            double cos = Math.cos(p * Math.PI * spins);
+            Faction shownFaction = (p > 0.78)
+                    ? startingFaction
+                    : (cos >= 0 ? Faction.FIRE : Faction.ICE);
+            double widthFactor = (p > 0.78) ? 1.0 : Math.max(0.14, Math.abs(cos));
+            double r = 56 * scale;
+            double cw = r * 2 * widthFactor;
+            double ch = r * 2;
+            Color face = ThemeColors.toColor(ThemeColors.themeOf(shownFaction).primary());
+            Color rim = ThemeColors.toColor(ThemeColors.themeOf(shownFaction).trim());
+
+            g.setColor(face);
+            g.fill(new Ellipse2D.Double(cx - cw / 2, cy - r - 28 * scale, cw, ch));
+            g.setColor(rim);
+            g.setStroke(bannerStroke);
+            g.draw(new Ellipse2D.Double(cx - cw / 2, cy - r - 28 * scale, cw, ch));
+
+            if (p > 0.78) {
+                headline = playerStarts ? "You start!" : "Enemy starts!";
+                color = ThemeColors.toColor(ThemeColors.themeOf(startingFaction).accent());
+            } else {
+                headline = "Flipping...";
+                color = new Color(235, 242, 255);
+            }
+            g.setFont(eventFont);
+            FontMetrics cfm = g.getFontMetrics();
+            String sub = shownFaction.getDisplayName();
+            if (widthFactor > 0.45) {
+                g.setColor(Color.WHITE);
+                g.drawString(sub, (int) (cx - cfm.stringWidth(sub) / 2.0),
+                        (int) (cy - 28 * scale + (cfm.getAscent() - cfm.getDescent()) / 2.0));
+            }
+        } else {
+            headline = "FIGHT!";
+            color = new Color(255, 198, 86);
+        }
+
+        g.setFont(UiFonts.display(Math.max(40, (float) (68 * scale))));
+        FontMetrics fm = g.getFontMetrics();
+        int tx = (int) (cx - fm.stringWidth(headline) / 2.0);
+        int ty = (int) (introElapsed >= ArenaCanvas.INTRO_VS_END && introElapsed < ArenaCanvas.INTRO_COIN_END
+                ? cy + 88 * scale : cy + 16 * scale);
+        g.setColor(new Color(0, 0, 0, 195));
+        g.drawString(headline, tx + 3, ty + 4);
+        g.setColor(color);
+        g.drawString(headline, tx, ty);
+
+        g.setFont(cardDescFont);
+        FontMetrics hfm = g.getFontMetrics();
+        String hint = "Click or Space to skip";
+        g.setColor(new Color(220, 228, 242, 195));
+        g.drawString(hint, (int) (cx - hfm.stringWidth(hint) / 2.0), (int) (h * 0.88));
+    }
+
     void drawBannerAndEvent(Graphics2D g, int w, double scale, InputPhase inputPhase,
-                            BattleEngine engine, Faction playerFaction,
+                            BattleEngine engine, Faction playerFaction, boolean lastActorWasPlayer,
                             String lastEventMessage, double lastEventTimer) {
         ensureFonts(scale);
         String bannerText;
@@ -142,15 +215,16 @@ class ArenaHud {
                 bannerText = "Choose your target";
                 accent = new Color(255, 96, 82);
                 break;
-            case ENEMY_TURN:
-                bannerText = "Enemy turn";
+            case ENEMY_BANNER:
+            case ENEMY_ACTOR:
+            case ENEMY_TELEGRAPH:
+                bannerText = "Enemy's turn";
                 accent = new Color(196, 128, 255);
                 break;
+            case POST_ACTION_HOLD:
             default: {
-                // During ANIMATING, engine turn already flipped; show the opposite of the next turn.
-                boolean actorWasPlayer = !engine.isPlayerTurn();
-                bannerText = actorWasPlayer ? "Your turn" : "Enemy turn";
-                accent = actorWasPlayer
+                bannerText = lastActorWasPlayer ? "Your turn" : "Enemy's turn";
+                accent = lastActorWasPlayer
                         ? ThemeColors.toColor(ThemeColors.themeOf(playerFaction).accent())
                         : new Color(196, 128, 255);
                 break;

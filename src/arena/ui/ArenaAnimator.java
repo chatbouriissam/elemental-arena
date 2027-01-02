@@ -285,7 +285,7 @@ class ArenaAnimator {
     void showEvent(String message) {
         if (message != null && !message.isEmpty()) {
             this.lastEventMessage = message;
-            this.lastEventTimer = 3.2;
+            this.lastEventTimer = 4.2;
         }
     }
 
@@ -364,7 +364,7 @@ class ArenaAnimator {
         ft.x = x;
         ft.y = y;
         ft.vy = -72;
-        ft.maxLife = 0.85;
+        ft.maxLife = 1.95;
         ft.color = color;
         ft.fontSize = Math.max(18, fontSize);
         floatingTexts.add(ft);

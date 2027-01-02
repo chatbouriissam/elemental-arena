@@ -58,8 +58,22 @@ public class ArenaCanvas extends JPanel {
     private final transient ArenaOverlays overlays = new ArenaOverlays();
     private final transient ArenaInputController input = new ArenaInputController(this, hud, overlays);
 
+    static final double INTRO_DURATION = 2.50;
+    static final double INTRO_VS_END = 0.85;
+    static final double INTRO_COIN_END = 2.00;
+    static final double ENEMY_BANNER_DURATION = 0.80;
+    static final double ENEMY_ACTOR_DURATION = 0.50;
+    static final double ENEMY_TELEGRAPH_DURATION = 0.80;
+    static final double POST_ACTION_HOLD_DURATION = 1.55;
+    static final double SINGLE_ANIM_DURATION = 0.78;
+    static final double TEAM_ANIM_DURATION = 0.95;
+
     private int selectedHeroIndex = -1;
-    private double enemyDelayTimer = 0;
+    private double stageTimer = 0;
+    private double introElapsed = 0;
+    private transient GameAction plannedEnemyAction = null;
+    private String lastOutcomeSentence = "";
+    private boolean lastActorWasPlayer = true;
     private long lastTickNanos = System.nanoTime();
     private final Timer loopTimer;
 
@@ -144,6 +158,26 @@ public class ArenaCanvas extends JPanel {
         return selectedHeroIndex;
     }
 
+    double getIntroElapsed() {
+        return introElapsed;
+    }
+
+    GameAction getPlannedEnemyAction() {
+        return plannedEnemyAction;
+    }
+
+    String getLastOutcomeSentence() {
+        return lastOutcomeSentence;
+    }
+
+    boolean isPausePhase() {
+        return inputPhase == InputPhase.INTRO
+                || inputPhase == InputPhase.ENEMY_BANNER
+                || inputPhase == InputPhase.ENEMY_ACTOR
+                || inputPhase == InputPhase.ENEMY_TELEGRAPH
+                || inputPhase == InputPhase.POST_ACTION_HOLD;
+    }
+
     void setDifficultyStrategy(AIStrategy strategy) {
         this.computerAI.setStrategy(strategy);
     }
@@ -156,27 +190,122 @@ public class ArenaCanvas extends JPanel {
         this.playerFaction = faction;
         this.engine = new BattleEngine(faction);
         this.pendingResult = null;
+        this.plannedEnemyAction = null;
+        this.lastOutcomeSentence = "";
         this.screenMode = ScreenMode.BATTLE;
         this.selectedHeroIndex = -1;
-        this.enemyDelayTimer = 0;
+        this.introElapsed = 0;
+        this.stageTimer = INTRO_DURATION;
+        this.inputPhase = InputPhase.INTRO;
         this.animator.resetForMatch(engine, faction);
-        if (engine.isPlayerTurn()) {
-            this.inputPhase = InputPhase.CHOOSE_HERO;
-            this.animator.showEvent("You move first!");
-        } else {
-            this.inputPhase = InputPhase.ENEMY_TURN;
-            this.enemyDelayTimer = 0.56;
-            this.animator.showEvent("Enemy moves first!");
-        }
         requestFocusInWindow();
     }
 
     void returnToStart() {
         this.screenMode = ScreenMode.START;
         this.pendingResult = null;
+        this.plannedEnemyAction = null;
+        this.lastOutcomeSentence = "";
         this.animator.setActiveAnimation(null);
         this.selectedHeroIndex = -1;
+        this.stageTimer = 0;
+        this.introElapsed = 0;
         this.inputPhase = InputPhase.CHOOSE_HERO;
+    }
+
+    /**
+     * Advances ONLY the current timed pause stage (never the player's own choice).
+     */
+    void skipCurrentPause() {
+        if (screenMode != ScreenMode.BATTLE) {
+            return;
+        }
+        switch (inputPhase) {
+            case INTRO -> finishIntro();
+            case ENEMY_BANNER -> enterEnemyActorStage();
+            case ENEMY_ACTOR -> enterEnemyTelegraphStage();
+            case ENEMY_TELEGRAPH -> launchPlannedEnemyAction();
+            case POST_ACTION_HOLD -> finishPostActionHold();
+            default -> {
+                // Never skip CHOOSE_HERO, CHOOSE_POWER, CHOOSE_TARGET, or ANIMATING.
+            }
+        }
+    }
+
+    private void finishIntro() {
+        this.introElapsed = INTRO_DURATION;
+        if (engine.isPlayerTurn()) {
+            this.inputPhase = InputPhase.CHOOSE_HERO;
+            this.stageTimer = 0;
+            this.animator.showEvent("You move first!");
+        } else {
+            enterEnemyBannerStage();
+        }
+    }
+
+    private void enterEnemyBannerStage() {
+        this.selectedHeroIndex = -1;
+        this.plannedEnemyAction = null;
+        this.inputPhase = InputPhase.ENEMY_BANNER;
+        this.stageTimer = ENEMY_BANNER_DURATION;
+    }
+
+    private void enterEnemyActorStage() {
+        if (engine.isGameOver()) {
+            screenMode = ScreenMode.GAME_OVER;
+            return;
+        }
+        if (engine.isPlayerTurn()) {
+            inputPhase = InputPhase.CHOOSE_HERO;
+            stageTimer = 0;
+            return;
+        }
+        if (engine.getLegalActions().isEmpty()) {
+            screenMode = ScreenMode.GAME_OVER;
+            return;
+        }
+        this.plannedEnemyAction = computerAI.chooseAction(engine);
+        this.inputPhase = InputPhase.ENEMY_ACTOR;
+        this.stageTimer = ENEMY_ACTOR_DURATION;
+    }
+
+    private void enterEnemyTelegraphStage() {
+        if (plannedEnemyAction == null) {
+            enterEnemyActorStage();
+            return;
+        }
+        this.inputPhase = InputPhase.ENEMY_TELEGRAPH;
+        this.stageTimer = ENEMY_TELEGRAPH_DURATION;
+        this.animator.showEvent(buildTelegraphMessage(plannedEnemyAction));
+    }
+
+    private void launchPlannedEnemyAction() {
+        GameAction action = this.plannedEnemyAction;
+        this.plannedEnemyAction = null;
+        if (action == null) {
+            if (engine.isGameOver()) {
+                screenMode = ScreenMode.GAME_OVER;
+            } else if (!engine.isPlayerTurn() && !engine.getLegalActions().isEmpty()) {
+                action = computerAI.chooseAction(engine);
+            } else {
+                inputPhase = InputPhase.CHOOSE_HERO;
+                return;
+            }
+        }
+        executeAnimatedAction(action, false);
+    }
+
+    private void finishPostActionHold() {
+        if (engine.isGameOver()) {
+            screenMode = ScreenMode.GAME_OVER;
+            return;
+        }
+        if (engine.isPlayerTurn()) {
+            inputPhase = InputPhase.CHOOSE_HERO;
+            stageTimer = 0;
+        } else {
+            enterEnemyBannerStage();
+        }
     }
 
     void selectHero(int index) {
@@ -218,26 +347,54 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void advanceTurnStateMachine(double dt) {
-        if (engine.isGameOver()) {
+        if (engine.isGameOver() && inputPhase != InputPhase.POST_ACTION_HOLD) {
             screenMode = ScreenMode.GAME_OVER;
-        } else if (inputPhase == InputPhase.ENEMY_TURN) {
-            enemyDelayTimer -= dt;
-            if (enemyDelayTimer <= 0) {
-                if (engine.isPlayerTurn()) {
-                    inputPhase = InputPhase.CHOOSE_HERO;
-                } else if (!engine.getLegalActions().isEmpty()) {
-                    GameAction aiAction = computerAI.chooseAction(engine);
-                    executeAnimatedAction(aiAction, false);
-                } else if (engine.isGameOver()) {
-                    screenMode = ScreenMode.GAME_OVER;
+            return;
+        }
+        switch (inputPhase) {
+            case INTRO -> {
+                introElapsed += dt;
+                stageTimer -= dt;
+                if (stageTimer <= 0) {
+                    finishIntro();
                 }
             }
-        } else if (!engine.isPlayerTurn()) {
-            selectedHeroIndex = -1;
-            inputPhase = InputPhase.ENEMY_TURN;
-            enemyDelayTimer = 0.34;
-        } else if (inputPhase == InputPhase.ANIMATING) {
-            inputPhase = InputPhase.CHOOSE_HERO;
+            case ENEMY_BANNER -> {
+                stageTimer -= dt;
+                if (stageTimer <= 0) {
+                    enterEnemyActorStage();
+                }
+            }
+            case ENEMY_ACTOR -> {
+                stageTimer -= dt;
+                if (stageTimer <= 0) {
+                    enterEnemyTelegraphStage();
+                }
+            }
+            case ENEMY_TELEGRAPH -> {
+                stageTimer -= dt;
+                if (stageTimer <= 0) {
+                    launchPlannedEnemyAction();
+                }
+            }
+            case POST_ACTION_HOLD -> {
+                stageTimer -= dt;
+                if (stageTimer <= 0) {
+                    finishPostActionHold();
+                }
+            }
+            case ANIMATING -> {
+                if (engine.isPlayerTurn()) {
+                    inputPhase = InputPhase.CHOOSE_HERO;
+                } else {
+                    enterEnemyBannerStage();
+                }
+            }
+            default -> {
+                if (!engine.isPlayerTurn()) {
+                    enterEnemyBannerStage();
+                }
+            }
         }
     }
 
@@ -251,7 +408,7 @@ public class ArenaCanvas extends JPanel {
         anim.type = action.type();
         anim.targetIndex = action.targetIndex();
         anim.faction = actor.getFaction();
-        anim.duration = (action.type() == ActionType.TEAM_ATTACK) ? 0.72 : 0.58;
+        anim.duration = (action.type() == ActionType.TEAM_ATTACK) ? TEAM_ANIM_DURATION : SINGLE_ANIM_DURATION;
 
         String actorName = actor.getName();
         String targetName = (action.type() == ActionType.SINGLE_ATTACK)
@@ -261,35 +418,57 @@ public class ArenaCanvas extends JPanel {
 
         ActionResult result = engine.executeAction(action);
         anim.result = result;
-        anim.pendingEventMessage = buildShortMessage(actorName, targetName, result);
+        String sentence = buildPlainSentence(actorName, targetName, isPlayerActor, result);
+        anim.pendingEventMessage = sentence;
+        this.lastOutcomeSentence = sentence;
+        this.lastActorWasPlayer = isPlayerActor;
 
         this.pendingResult = result;
+        this.plannedEnemyAction = null;
         this.animator.setActiveAnimation(anim);
         this.inputPhase = InputPhase.ANIMATING;
         this.selectedHeroIndex = -1;
     }
 
-    private String buildShortMessage(String actorName, String targetName, ActionResult result) {
+    private String buildTelegraphMessage(GameAction action) {
+        Hero actor = engine.getComputerTeam().getMember(action.actorIndex());
+        return switch (action.type()) {
+            case SINGLE_ATTACK -> {
+                Hero victim = engine.getPlayerTeam().getMember(action.targetIndex());
+                yield actor.getName() + " prepares Strike on your " + victim.getName();
+            }
+            case TEAM_ATTACK -> actor.getName() + " prepares Storm on your team";
+            case SHARP_WEAPON -> actor.getName() + " equips Sharp Weapon (+8 ATK)";
+            case SHIELD -> actor.getName() + " raises a Shield (-8 DMG)";
+        };
+    }
+
+    private String buildPlainSentence(String actorName, String targetName, boolean actorIsPlayer, ActionResult result) {
         GameAction action = result.action();
+        String targetLabel = actorIsPlayer ? targetName : "your " + targetName;
         switch (action.type()) {
             case SINGLE_ATTACK: {
                 int idx = action.targetIndex();
                 int dmg = result.directDamageFor(idx);
                 if (result.wasDefeatedByAttack(idx)) {
-                    return actorName + " defeated " + targetName + "!";
+                    return actorName + " defeated " + targetLabel + "!";
                 }
                 if (result.statusChanged()) {
-                    return actorName + " hit " + targetName + " for " + dmg
-                            + " — " + result.targetStateAfterHit() + "!";
+                    String verb = switch (result.targetStateAfterHit()) {
+                        case "Frozen" -> "froze";
+                        case "Burning" -> "burned";
+                        default -> "hit";
+                    };
+                    return actorName + " " + verb + " " + targetLabel + " for " + dmg;
                 }
-                return actorName + " hit " + targetName + " for " + dmg + "!";
+                return actorName + " hit " + targetLabel + " for " + dmg;
             }
             case TEAM_ATTACK:
-                return actorName + " unleashed Storm (" + result.totalDirectDamage() + " total damage)!";
+                return actorName + " hit with Storm for " + result.totalDirectDamage() + " total damage";
             case SHARP_WEAPON:
-                return actorName + " sharpened its blade (+8 ATK)!";
+                return actorName + " sharpened its blade (+8 ATK)";
             case SHIELD:
-                return actorName + " raised a Shield (-8 DMG)!";
+                return actorName + " raised a Shield (-8 DMG)";
             default:
                 return "";
         }
@@ -299,30 +478,27 @@ public class ArenaCanvas extends JPanel {
         ActionResult result = this.pendingResult;
         this.pendingResult = null;
 
-        if (engine.isGameOver()) {
-            screenMode = ScreenMode.GAME_OVER;
-            return;
-        }
+        String holdMessage = this.lastOutcomeSentence;
         if (result != null) {
             List<TurnStartDamage> ticks = result.turnStartDamages();
             if (!ticks.isEmpty()) {
                 animator.showTurnStartDamages(ticks, w, h, scale);
-                if (!result.turnSkipped()) {
-                    TurnStartDamage tick = ticks.get(ticks.size() - 1);
-                    animator.showEvent(tick.heroName() + " takes " + tick.damage() + " burn damage!");
-                }
+                TurnStartDamage tick = ticks.get(ticks.size() - 1);
+                String burnText = tick.heroName() + " takes " + tick.damage() + " burn damage";
+                holdMessage = holdMessage.isEmpty() ? burnText : holdMessage + " • " + burnText;
             }
             if (result.turnSkipped()) {
-                animator.showEvent("Turn skipped — all heroes were frozen!");
+                holdMessage = "Turn skipped — all heroes were frozen";
             }
         }
 
-        if (engine.isPlayerTurn()) {
-            inputPhase = InputPhase.CHOOSE_HERO;
-        } else {
-            inputPhase = InputPhase.ENEMY_TURN;
-            enemyDelayTimer = 0.41;
+        if (!holdMessage.isEmpty()) {
+            this.lastOutcomeSentence = holdMessage;
+            this.animator.showEvent(holdMessage);
         }
+
+        this.inputPhase = InputPhase.POST_ACTION_HOLD;
+        this.stageTimer = POST_ACTION_HOLD_DURATION;
     }
 
     static double computeScale(int w, int h) {
@@ -382,11 +558,15 @@ public class ArenaCanvas extends JPanel {
 
         if (screenMode == ScreenMode.BATTLE) {
             hud.drawRestartCornerButton(hudG, w, scale, input.getHoveredButtonId() == 5);
-            hud.drawBannerAndEvent(hudG, w, scale, inputPhase, engine, playerFaction,
-                    animator.getLastEventMessage(), animator.getLastEventTimer());
-            if (inputPhase == InputPhase.CHOOSE_POWER && selectedHeroIndex >= 0) {
-                hud.drawActionCards(hudG, w, h, scale, engine, selectedHeroIndex,
-                        input.getHoveredCardIndex(), animator.getTime());
+            if (inputPhase == InputPhase.INTRO) {
+                hud.drawMatchIntro(hudG, w, h, scale, introElapsed, engine.isPlayerTurn(), playerFaction);
+            } else {
+                hud.drawBannerAndEvent(hudG, w, scale, inputPhase, engine, playerFaction,
+                        lastActorWasPlayer, animator.getLastEventMessage(), animator.getLastEventTimer());
+                if (inputPhase == InputPhase.CHOOSE_POWER && selectedHeroIndex >= 0) {
+                    hud.drawActionCards(hudG, w, h, scale, engine, selectedHeroIndex,
+                            input.getHoveredCardIndex(), animator.getTime());
+                }
             }
         } else if (screenMode == ScreenMode.START) {
             overlays.drawStartOverlay(hudG, w, h, scale, input.getHoveredButtonId(), getDifficultyName());
@@ -511,9 +691,19 @@ public class ArenaCanvas extends JPanel {
         boolean hovered = screenMode == ScreenMode.BATTLE && (isPlayerSide
                 ? input.getHoveredPlayerHero() == index
                 : input.getHoveredEnemyHero() == index);
-        boolean selected = screenMode == ScreenMode.BATTLE && isPlayerSide && selectedHeroIndex == index;
-        boolean isTarget = screenMode == ScreenMode.BATTLE && !isPlayerSide
-                && inputPhase == InputPhase.CHOOSE_TARGET && hero.isAlive();
+        boolean enemyAttackingHighlight = screenMode == ScreenMode.BATTLE && !isPlayerSide
+                && plannedEnemyAction != null
+                && (inputPhase == InputPhase.ENEMY_ACTOR || inputPhase == InputPhase.ENEMY_TELEGRAPH)
+                && plannedEnemyAction.actorIndex() == index;
+        boolean selected = screenMode == ScreenMode.BATTLE
+                && ((isPlayerSide && selectedHeroIndex == index) || enemyAttackingHighlight);
+        boolean enemyTargetMarker = screenMode == ScreenMode.BATTLE && isPlayerSide
+                && inputPhase == InputPhase.ENEMY_TELEGRAPH && plannedEnemyAction != null && hero.isAlive()
+                && ((plannedEnemyAction.type() == ActionType.SINGLE_ATTACK
+                        && plannedEnemyAction.targetIndex() == index)
+                    || plannedEnemyAction.type() == ActionType.TEAM_ATTACK);
+        boolean isTarget = screenMode == ScreenMode.BATTLE && hero.isAlive()
+                && ((!isPlayerSide && inputPhase == InputPhase.CHOOSE_TARGET) || enemyTargetMarker);
 
         HeroRenderer.drawHero(g, hero, drawX, drawY, scale * 1.15, isPlayerSide,
                 animator.getTime(), hovered, selected, isTarget,

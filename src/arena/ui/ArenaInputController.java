@@ -170,6 +170,11 @@ class ArenaInputController {
         BattleEngine engine = canvas.getEngine();
         InputPhase phase = canvas.getInputPhase();
 
+        if (canvas.isPausePhase()) {
+            canvas.skipCurrentPause();
+            return;
+        }
+
         if (phase == InputPhase.CHOOSE_HERO) {
             for (int i = 0; i < 2; i++) {
                 Hero h = engine.getPlayerTeam().getMember(i);
@@ -218,11 +223,17 @@ class ArenaInputController {
             canvas.toggleMute();
             return;
         }
-        if (keyCode == KeyEvent.VK_ESCAPE && canvas.getScreenMode() == ScreenMode.BATTLE) {
-            if (canvas.getInputPhase() == InputPhase.CHOOSE_TARGET) {
-                canvas.backToPowerPhase();
-            } else if (canvas.getInputPhase() == InputPhase.CHOOSE_POWER) {
-                canvas.clearSelection();
+        if (canvas.getScreenMode() == ScreenMode.BATTLE) {
+            if (keyCode == KeyEvent.VK_SPACE && canvas.isPausePhase()) {
+                canvas.skipCurrentPause();
+                return;
+            }
+            if (keyCode == KeyEvent.VK_ESCAPE) {
+                if (canvas.getInputPhase() == InputPhase.CHOOSE_TARGET) {
+                    canvas.backToPowerPhase();
+                } else if (canvas.getInputPhase() == InputPhase.CHOOSE_POWER) {
+                    canvas.clearSelection();
+                }
             }
         }
     }

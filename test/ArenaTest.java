@@ -60,6 +60,7 @@ public class ArenaTest {
         testSimulate100FullMatches();
         testBalance20000Matches();
         testArenaCanvasMatchesAndResizeBounds();
+        testTurnPacingIntroAndSkipRules();
 
         System.out.println();
         System.out.println("Test summary: " + passed + " passed, " + failed + " failed.");
@@ -732,7 +733,9 @@ public class ArenaTest {
                 // Force player turn for action card bounds check.
                 BattleEngine eng = (BattleEngine) engineF.get(canvas);
                 eng.startNewMatch(Faction.ICE, true);
-                inputPhaseF.set(canvas, inputPhaseF.getType().getEnumConstants()[0]); // CHOOSE_HERO
+                inputPhaseF.set(canvas, java.util.Arrays.stream(inputPhaseF.getType().getEnumConstants())
+                        .filter(e -> "CHOOSE_HERO".equals(e.toString()))
+                        .findFirst().orElseThrow());
                 canvas.paint(g);
 
                 java.awt.geom.RoundRectangle2D restart = (java.awt.geom.RoundRectangle2D) restartBtnF.get(hudObj);
@@ -766,7 +769,7 @@ public class ArenaTest {
                 canvas.paint(g);
 
                 int ticks = 0;
-                while (ticks < 1200) {
+                while (ticks < 2800) {
                     ticks++;
                     lastTickF.setLong(canvas, System.nanoTime() - 50_000_000L);
                     tick.invoke(canvas);
@@ -807,6 +810,124 @@ public class ArenaTest {
             checkEquals(10, uiCompleted, "All 10 UI-driven matches ended at Victory/Defeat screen");
         } catch (Exception ex) {
             check(false, "ArenaCanvas test threw exception: " + ex);
+            ex.printStackTrace();
+        }
+    }
+
+    private static void testTurnPacingIntroAndSkipRules() {
+        try {
+            arena.ui.ArenaCanvas canvas = new arena.ui.ArenaCanvas();
+            canvas.setSize(1280, 720);
+            java.lang.reflect.Field timerF = arena.ui.ArenaCanvas.class.getDeclaredField("loopTimer");
+            timerF.setAccessible(true);
+            ((javax.swing.Timer) timerF.get(canvas)).stop();
+
+            java.lang.reflect.Method startMatch = arena.ui.ArenaCanvas.class.getDeclaredMethod("startMatch", Faction.class);
+            startMatch.setAccessible(true);
+            java.lang.reflect.Method tick = arena.ui.ArenaCanvas.class.getDeclaredMethod("tick");
+            tick.setAccessible(true);
+            java.lang.reflect.Method getLastSentence = arena.ui.ArenaCanvas.class.getDeclaredMethod("getLastOutcomeSentence");
+            getLastSentence.setAccessible(true);
+            java.lang.reflect.Method execAnim = arena.ui.ArenaCanvas.class.getDeclaredMethod("executeAnimatedAction", GameAction.class, boolean.class);
+            execAnim.setAccessible(true);
+
+            java.lang.reflect.Field inputF = arena.ui.ArenaCanvas.class.getDeclaredField("input");
+            inputF.setAccessible(true);
+            Object inputObj = inputF.get(canvas);
+            java.lang.reflect.Method handleKey = inputObj.getClass().getDeclaredMethod("handleKeyPressed", int.class);
+            handleKey.setAccessible(true);
+            java.lang.reflect.Method handleClick = inputObj.getClass().getDeclaredMethod("handleClick", int.class, int.class);
+            handleClick.setAccessible(true);
+
+            java.lang.reflect.Field inputPhaseF = arena.ui.ArenaCanvas.class.getDeclaredField("inputPhase");
+            inputPhaseF.setAccessible(true);
+            java.lang.reflect.Field engineF = arena.ui.ArenaCanvas.class.getDeclaredField("engine");
+            engineF.setAccessible(true);
+            java.lang.reflect.Field lastTickF = arena.ui.ArenaCanvas.class.getDeclaredField("lastTickNanos");
+            lastTickF.setAccessible(true);
+            java.lang.reflect.Field animF = arena.ui.ArenaCanvas.class.getDeclaredField("animator");
+            animF.setAccessible(true);
+            Object animObj = animF.get(canvas);
+            java.lang.reflect.Method getAnim = animObj.getClass().getDeclaredMethod("getActiveAnimation");
+            getAnim.setAccessible(true);
+
+            // 1. startMatch enters INTRO and lasts ~2.5 s.
+            startMatch.invoke(canvas, Faction.FIRE);
+            checkEquals("INTRO", inputPhaseF.get(canvas).toString(), "startMatch enters INTRO stage");
+            for (int i = 0; i < 40; i++) { // 40 * 0.05s = 2.0s < 2.5s
+                lastTickF.setLong(canvas, System.nanoTime() - 50_000_000L);
+                tick.invoke(canvas);
+            }
+            checkEquals("INTRO", inputPhaseF.get(canvas).toString(), "INTRO still active at 2.0s");
+            for (int i = 0; i < 12; i++) { // total 2.6s > 2.5s
+                lastTickF.setLong(canvas, System.nanoTime() - 50_000_000L);
+                tick.invoke(canvas);
+            }
+            String afterIntro = inputPhaseF.get(canvas).toString();
+            check("CHOOSE_HERO".equals(afterIntro) || "ENEMY_BANNER".equals(afterIntro),
+                    "INTRO transitions to CHOOSE_HERO or ENEMY_BANNER (got " + afterIntro + ")");
+
+            // 2. Space skips INTRO cleanly, and does NOT skip CHOOSE_HERO.
+            startMatch.invoke(canvas, Faction.FIRE);
+            BattleEngine eng = (BattleEngine) engineF.get(canvas);
+            eng.startNewMatch(Faction.FIRE, true);
+            handleKey.invoke(inputObj, java.awt.event.KeyEvent.VK_SPACE);
+            checkEquals("CHOOSE_HERO", inputPhaseF.get(canvas).toString(), "Space skips INTRO to CHOOSE_HERO");
+            handleKey.invoke(inputObj, java.awt.event.KeyEvent.VK_SPACE);
+            checkEquals("CHOOSE_HERO", inputPhaseF.get(canvas).toString(), "Space never skips player CHOOSE_HERO");
+
+            // 3. Restored animation durations (0.78s Strike, 0.95s Storm) + 1.55s POST_ACTION_HOLD.
+            execAnim.invoke(canvas, GameAction.teamAttack(1), true);
+            Object stormAnim = getAnim.invoke(animObj);
+            java.lang.reflect.Field durF = stormAnim.getClass().getDeclaredField("duration");
+            durF.setAccessible(true);
+            check(Math.abs(durF.getDouble(stormAnim) - 0.95) < 0.001, "Storm animation restored to 0.95s");
+            for (int i = 0; i < 21; i++) { // 1.05s > 0.95s
+                lastTickF.setLong(canvas, System.nanoTime() - 50_000_000L);
+                tick.invoke(canvas);
+            }
+            checkEquals("POST_ACTION_HOLD", inputPhaseF.get(canvas).toString(),
+                    "After animation finishes, enters POST_ACTION_HOLD");
+            check(!((String) getLastSentence.invoke(canvas)).isEmpty(),
+                    "Plain outcome sentence present during POST_ACTION_HOLD");
+            // Still holding after 1.40s (< 1.55s).
+            for (int i = 0; i < 28; i++) {
+                lastTickF.setLong(canvas, System.nanoTime() - 50_000_000L);
+                tick.invoke(canvas);
+            }
+            checkEquals("POST_ACTION_HOLD", inputPhaseF.get(canvas).toString(),
+                    "POST_ACTION_HOLD keeps message visible for >= 1.5s");
+            // Finishes hold and moves to ENEMY_BANNER (player just acted).
+            for (int i = 0; i < 5; i++) {
+                lastTickF.setLong(canvas, System.nanoTime() - 50_000_000L);
+                tick.invoke(canvas);
+            }
+            checkEquals("ENEMY_BANNER", inputPhaseF.get(canvas).toString(),
+                    "Enemy turn begins at ENEMY_BANNER");
+
+            // 4. Enemy turn steps cleanly through BANNER -> ACTOR -> TELEGRAPH -> ANIMATING,
+            //    blocking Escape and keeping selection cleared.
+            java.lang.reflect.Field selF = arena.ui.ArenaCanvas.class.getDeclaredField("selectedHeroIndex");
+            selF.setAccessible(true);
+            handleKey.invoke(inputObj, java.awt.event.KeyEvent.VK_ESCAPE);
+            checkEquals("ENEMY_BANNER", inputPhaseF.get(canvas).toString(),
+                    "Escape does not affect ENEMY_BANNER");
+            handleClick.invoke(inputObj, 640, 360);
+            checkEquals("ENEMY_ACTOR", inputPhaseF.get(canvas).toString(),
+                    "Click advances ENEMY_BANNER to ENEMY_ACTOR");
+            checkEquals(-1, selF.getInt(canvas), "Player selection stays cleared during enemy turn");
+            handleKey.invoke(inputObj, java.awt.event.KeyEvent.VK_SPACE);
+            checkEquals("ENEMY_TELEGRAPH", inputPhaseF.get(canvas).toString(),
+                    "Space advances ENEMY_ACTOR to ENEMY_TELEGRAPH");
+            handleClick.invoke(inputObj, 640, 360);
+            checkEquals("ANIMATING", inputPhaseF.get(canvas).toString(),
+                    "Click advances ENEMY_TELEGRAPH to ANIMATING");
+            Object enemyAnim = getAnim.invoke(animObj);
+            double eDur = durF.getDouble(enemyAnim);
+            check(Math.abs(eDur - 0.78) < 0.001 || Math.abs(eDur - 0.95) < 0.001,
+                    "Enemy attack animation restored to original length (got " + eDur + ")");
+        } catch (Exception ex) {
+            check(false, "Turn pacing test threw exception: " + ex);
             ex.printStackTrace();
         }
     }
