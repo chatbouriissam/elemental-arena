@@ -159,9 +159,9 @@ All game logic, patterns, and AI live outside `arena.ui`. Only `arena.ui` import
 
 ```mermaid
 flowchart LR
-    ui["arena.ui<br/>(Swing / Java2D)"]
-    game["arena.game<br/>(BattleEngine, ComputerAI, ConsoleGame)"]
-    strategy["arena.strategy<br/>(AIStrategy, RandomStrategy, TacticalStrategy)"]
+    ui["arena.ui<br/>(Swing / Java2D / Sound)"]
+    game["arena.game<br/>(BattleEngine, ActionResult, ComputerAI, ConsoleGame)"]
+    strategy["arena.strategy<br/>(BattleView, AIStrategy, RandomStrategy, TacticalStrategy)"]
     decorator["arena.decorator<br/>(FighterDecorator, SharpWeaponDecorator, ShieldDecorator)"]
     factory["arena.factory<br/>(FactionFactory, FireFactory, IceFactory, FactionRegistry)"]
     state["arena.state<br/>(FighterState, NormalState, BurningState, FrozenState)"]
@@ -178,8 +178,6 @@ flowchart LR
     game --> factory
     game --> composite
     game --> model
-    strategy --> game
-    strategy --> decorator
     strategy --> composite
     strategy --> model
     decorator --> composite
@@ -210,8 +208,8 @@ src/arena/
   factory/    FactionFactory, FireFactory, IceFactory, FactionRegistry
   state/      FighterState, NormalState, BurningState, FrozenState
   decorator/  FighterDecorator, SharpWeaponDecorator, ShieldDecorator
-  strategy/   AIStrategy, RandomStrategy, TacticalStrategy
-  game/       BattleEngine, ComputerAI, ConsoleGame          (no Swing/AWT)
+  strategy/   BattleView, AIStrategy, RandomStrategy, TacticalStrategy
+  game/       BattleEngine, ActionResult, ComputerAI, ConsoleGame (no Swing/AWT)
   ui/         ElementalArenaFrame, ArenaCanvas, ArenaAnimator, ArenaAudio,
               ArenaHud, ArenaOverlays, ArenaInputController,
               HeroRenderer, ThemeColors, UiFonts, UiState      (Swing/Java2D/Sound)
