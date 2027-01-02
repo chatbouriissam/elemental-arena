@@ -30,12 +30,12 @@ if /i "%~1"=="--build-only" (
 )
 if /i "%~1"=="--test" (
     java -cp out ArenaTest
-    exit /b %errorlevel%
+    exit /b !errorlevel!
 )
 if /i "%~1"=="--console" (
     java -cp out arena.game.ConsoleGame
-    exit /b %errorlevel%
+    exit /b !errorlevel!
 )
 
 java -cp out arena.ui.ElementalArenaFrame
-exit /b %errorlevel%
+exit /b !errorlevel!
