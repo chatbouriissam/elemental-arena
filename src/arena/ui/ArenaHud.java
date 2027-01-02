@@ -50,13 +50,13 @@ class ArenaHud {
             return;
         }
         cachedScale = scale;
-        restartFont = new Font("SansSerif", Font.BOLD, Math.max(12, (int) (13 * scale)));
-        bannerFont = new Font("SansSerif", Font.BOLD, Math.max(18, (int) (26 * scale)));
-        eventFont = new Font("SansSerif", Font.BOLD, Math.max(13, (int) (16 * scale)));
-        cardTitleFont = new Font("SansSerif", Font.BOLD, Math.max(14, (int) (18 * scale)));
-        cardDescFont = new Font("SansSerif", Font.PLAIN, Math.max(11, (int) (12.5 * scale)));
-        cardStampFont = new Font("SansSerif", Font.BOLD, Math.max(10, (int) (11 * scale)));
-        badgeFont = new Font("SansSerif", Font.BOLD, Math.max(12, (int) (15 * scale)));
+        restartFont = UiFonts.display(Math.max(15, (float) (17 * scale)));
+        bannerFont = UiFonts.display(Math.max(22, (float) (32 * scale)));
+        eventFont = UiFonts.readable(Font.BOLD, Math.max(13, (float) (16 * scale)));
+        cardTitleFont = UiFonts.display(Math.max(17, (float) (22 * scale)));
+        cardDescFont = UiFonts.readable(Font.PLAIN, Math.max(11, (float) (12.5 * scale)));
+        cardStampFont = UiFonts.readable(Font.BOLD, Math.max(10, (float) (11 * scale)));
+        badgeFont = UiFonts.readable(Font.BOLD, Math.max(12, (float) (15 * scale)));
         bannerStroke = new BasicStroke((float) (3.0 * scale));
         cardHoverStroke = new BasicStroke((float) (3.5 * scale));
         cardNormalStroke = new BasicStroke((float) (2.2 * scale));

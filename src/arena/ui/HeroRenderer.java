@@ -650,7 +650,7 @@ public final class HeroRenderer {
 
         // Name label with soft dark shadow for high contrast against any sky.
         Font nameFont = NAME_FONT_CACHE.computeIfAbsent(Math.max(12, (int) (16 * scale)),
-                s -> new Font("SansSerif", Font.BOLD, s));
+                s -> UiFonts.readable(Font.BOLD, s));
         g.setFont(nameFont);
         FontMetrics fm = g.getFontMetrics();
         String name = hero.getName();
@@ -690,7 +690,7 @@ public final class HeroRenderer {
 
         // Crisp numeric HP inside bar.
         Font hpFont = HP_FONT_CACHE.computeIfAbsent(Math.max(10, (int) (11 * scale)),
-                s -> new Font("SansSerif", Font.BOLD, s));
+                s -> UiFonts.readable(Font.BOLD, s));
         g.setFont(hpFont);
         FontMetrics hfm = g.getFontMetrics();
         String hpText = hero.getHp() + "/" + hero.getMaxHp();
