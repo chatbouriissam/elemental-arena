@@ -10,6 +10,7 @@ import arena.factory.FactionRegistry;
 import arena.model.ActionType;
 import arena.model.Faction;
 import arena.model.GameAction;
+import arena.strategy.BattleView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,7 +22,7 @@ import java.util.Random;
  * Manages teams, turns, legal actions, decorator upgrades, Composite team attacks,
  * status ticks, automatic turn skipping, victory checks, and the battle log.
  */
-public class BattleEngine {
+public class BattleEngine implements BattleView {
     private final Random random;
     private Team playerTeam;
     private Team computerTeam;

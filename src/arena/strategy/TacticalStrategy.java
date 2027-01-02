@@ -3,7 +3,6 @@ package arena.strategy;
 import arena.composite.Hero;
 import arena.composite.Team;
 import arena.decorator.ShieldDecorator;
-import arena.game.BattleEngine;
 import arena.model.ActionType;
 import arena.model.GameAction;
 
@@ -39,14 +38,14 @@ public class TacticalStrategy implements AIStrategy {
     }
 
     @Override
-    public GameAction chooseAction(BattleEngine engine) {
-        List<GameAction> legalActions = engine.getLegalActions();
+    public GameAction chooseAction(BattleView view) {
+        List<GameAction> legalActions = view.getLegalActions();
         if (legalActions.isEmpty()) {
             throw new IllegalStateException("No legal actions available for the computer.");
         }
 
-        Team active = engine.getActiveTeam();
-        Team enemy = engine.getEnemyTeam();
+        Team active = view.getActiveTeam();
+        Team enemy = view.getEnemyTeam();
         int livingEnemies = enemy.getLivingCount();
 
         // 0. If Storm defeats every remaining enemy, take the instant win immediately.
