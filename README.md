@@ -226,7 +226,6 @@ docs/
   ARCHITECTURE.md
   PATTERNS.md
   UML.md
-  VIDEO_SCRIPT.md
   screenshots/
     01-title.png .. 08-end.png
 ```
@@ -266,4 +265,3 @@ Because the first mover always wins under TacticalStrategy mirror play, overall 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Layers, class/sequence/state diagrams, and extension guides
 - [docs/PATTERNS.md](docs/PATTERNS.md) — In-depth justification for all five patterns (with trade-offs and code excerpts)
 - [docs/UML.md](docs/UML.md) — Full Mermaid UML class diagram generated from the final source code
-- [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) — 5–6 minute team presentation outline

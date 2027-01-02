@@ -1,201 +1,92 @@
-# Design Patterns in Elemental Arena
+# The design patterns in Elemental Arena
 
-Elemental Arena applies **five** Gang of Four design patterns — **Composite**, **Abstract Factory**, **State**, **Decorator**, and **Strategy** — and intentionally uses **no Singleton**. All game logic lives outside `arena.ui`, with zero Swing/AWT dependencies in the engine, models, patterns, or AI.
+We use five patterns: Composite, Abstract Factory, State, Decorator and Strategy. For each one, here is the problem we had, how we solved it, and what it costs us. The game rules are all outside `arena.ui`.
 
----
+## 1. Composite
 
-## 1. Composite Pattern
+**Problem.** Storm hits a whole team, but damage, HP and start or end of turn also apply to a single hero. Our first idea was one big interface for both, but then `Team` had to return `null` for things like its weapon or state.
 
-### Concrete Problem
-A **Team Attack (Storm)** damages every living enemy at once, while turn lifecycle methods (`onTurnStart`, `onTurnEnd`) and alive/HP checks apply to both individual heroes and entire teams. At the same time, widening `Combatant` with hero-only methods (`getRole`, `getWeapon`, `getState`, `setState`) would force `Team` to return `null` and keep empty dummy methods.
+**Solution.** `Combatant` only has what makes sense for both. `Hero` extends it with what belongs to one character (role, weapon, state, bonuses). `Team` implements `Combatant` and holds the heroes.
 
-### Why It Fits
-The narrowed `Combatant` interface contains strictly operations valid for **both** a single fighter and a team (`getName`, `getFaction`, `getHp`, `getMaxHp`, `isAlive`, `canAct`, `takeDamage`, `onTurnStart`, `onTurnEnd`). Individual-only capabilities live on `Hero extends Combatant`, keeping the Composite honest with no `null` returns, no dummy methods, and no `instanceof` checks.
-
-### Rejected Alternative
-- **Manual loops in `BattleEngine` (no Composite)**: Every group attack, HP check, and turn-start/end pass would have to iterate team lists manually, coupling the engine to `Team`'s internal structure.
-- **Wide "transparent" `Combatant`**: Tried earlier; forced `Team` to implement dummy `getRole() -> null`, `getWeapon() -> null`, `getState() -> null`, and an empty `setState(...)`.
-
-### GoF Roles
-- **Component**: `arena.composite.Combatant` (interface)
-- **Leaf Specialization**: `arena.composite.Hero` (`extends Combatant`)
-- **Leaf**: `arena.composite.Fighter` (and `arena.decorator.FighterDecorator`)
-- **Composite**: `arena.composite.Team` (holds `List<Hero>`)
-
-### Real Code Excerpt (`src/arena/game/BattleEngine.java`)
 ```java
-// Composite pattern in action: treat the entire Team as a single Combatant.
 Combatant enemyComposite = enemy;
 int totalActualDamage = enemyComposite.takeDamage(halfDamage);
 ```
 
-### Qualities Improved & Future-Change Example
-- **Modularity & Separation of responsibilities**: `Team` owns aggregation; `BattleEngine` calls one method (`enemyComposite.takeDamage(halfDamage)`).
-- **Maintainability**: Eliminates dummy methods and impossible `null` returns on `Team`.
-- **Current scope (honest limitation)**: `Team` holds `List<Hero>` rather than `List<Combatant>`, so this is a **1-level Composite** (it cannot nest sub-`Team` squads without refactoring `Team` and callers expecting `Hero`). While `performTeamAttack(...)` handles any team size, the UI (`ArenaCanvas`, `ArenaAnimator`, `ArenaInputController`) currently assumes 2 heroes per side.
+**What we gain.** The engine deals Storm damage with one call, and `Team` has no fake methods.
 
-### Honest Trade-off
-Splitting `Combatant` and `Hero` adds one extra interface (`Hero`), and `Team` exposes `List<Hero>` instead of `List<Combatant>` so callers needing attack/state/bonuses don't have to downcast — at the cost of preventing nested sub-`Team`s.
+**Limit.** There is only one level: a team holds heroes, not other teams. The screen code also assumes two heroes per side.
 
----
+## 2. Abstract Factory
 
-## 2. Abstract Factory Pattern
+**Problem.** A faction is a set of things that must match: warrior, mage, weapons, elemental effect and colours. With `if (faction == FIRE)` in many places, it is easy to mix them.
 
-### Concrete Problem
-Each team needs a matching family of objects: **Warrior**, **Mage**, **elemental weapons**, **elemental effect** (Burn vs Freeze), and **UI theme data** (colors, particle direction, card descriptions). Scattering `if (faction == Faction.FIRE)` checks across the engine and UI makes mismatches easy and adding a third faction painful.
+**Solution.** `FireFactory` and `IceFactory` each build their whole family, and `FactionRegistry` gives the right one. The engine only sees `FactionFactory`.
 
-### Why It Fits
-`FactionFactory` defines one creation contract for the entire faction family, and `FactionRegistry` maps each `Faction` to its factory in a single place (throwing `IllegalArgumentException` for `null` or unregistered factions instead of silently falling back to Ice).
-
-### Rejected Alternative
-- **Direct `switch (faction)` in `BattleEngine` and `if (isFire)` in `ArenaCanvas` / `HeroRenderer`**: Previously scattered over a dozen faction conditionals across UI and engine code; easy to leave one branch outdated when adding a new element.
-
-### GoF Roles
-- **Abstract Factory**: `arena.factory.FactionFactory`
-- **Concrete Factories**: `arena.factory.FireFactory`, `arena.factory.IceFactory`
-- **Registry / Selector**: `arena.factory.FactionRegistry`
-- **Abstract/Concrete Products**: `Fighter`, `Weapon`, `ElementalEffect`, `FactionTheme` (pure RGB record — zero AWT/Swing types outside `arena.ui`)
-
-### Real Code Excerpt (`src/arena/game/BattleEngine.java`)
 ```java
-FactionFactory playerFactory = createFactory(playerFaction);   // delegates to FactionRegistry
+FactionFactory playerFactory = createFactory(playerFaction);
 FactionFactory computerFactory = createFactory(computerFaction);
-this.playerTeam = buildTeam("Player (" + playerFaction.getDisplayName() + ")", playerFactory);
-this.computerTeam = buildTeam("Computer (" + computerFaction.getDisplayName() + ")", computerFactory);
 ```
 
-### Qualities Improved & Future-Change Example
-- **Reusability & Consistency**: Guarantees a Fire Mage never receives an Ice Wand or blue particle theme.
-- **Flexibility & Extensibility**: Adding a new faction (e.g., **Lightning**) keeps `BattleEngine.buildTeam(...)`, `Team`, `ArenaHud`, and `ArenaAnimator` unchanged, though you still touch `Faction.java` (enum + `opposite()` if >2 factions), a new `LightningFactory.java`, `FactionRegistry.java`, `ArenaOverlays.java` (start buttons), `ArenaInputController.java` (click handlers), `ConsoleGame.java` (`askFaction`), and optionally `HeroRenderer.java` (custom painters; fallback painters exist). See `docs/ARCHITECTURE.md` for the full list.
-- **Separation of responsibilities**: Pure `FactionTheme.Rgb` records keep `java.awt.Color` strictly inside `arena.ui.ThemeColors`.
+**What we gain.** A Fire mage cannot end up with an Ice weapon. Colours are stored as plain numbers, so the factories do not depend on Swing.
 
-### Honest Trade-off
-Each new faction requires creating a concrete factory with all theme fields, which is slightly more boilerplate than a quick inline constructor when there are only two factions.
+**Limit.** A third faction needs more than a new factory: we would also change the `Faction` enum, the registry, the start menu, its click handling and the console menu.
 
----
+## 3. State
 
-## 3. State Pattern
+**Problem.** A hero is normal, burning or frozen, and only one at a time. Separate flags like `isBurning` and `isFrozen` could both be true by mistake.
 
-### Concrete Problem
-A fighter's rules change completely depending on whether it is **Normal**, **Burning** (14 damage at start of next 2 turns — changed from 6 to 14 during balancing), or **Frozen** (cannot act on its next turn, then thaws with temporary freeze immunity). Only **one state** may be active at a time.
+**Solution.** Each state is a class implementing `FighterState`. It says whether the hero can act, what happens at the start and end of a turn, and when to change state.
 
-### Why It Fits
-Each state class encapsulates its own `canAct()`, `onTurnStart(Hero self)`, `onTurnEnd(Hero self)`, `applyBurn(Hero self)`, and `applyFreeze(Hero self)` behavior and performs its own transitions. There is zero `if/else` or `switch` on state types anywhere outside `arena.state` — `HeroRenderer` uses `Map<String, ...>` lookups for status icons, badge colors, and overlays.
-
-### Rejected Alternative
-- **Boolean flags on `Fighter` (`isBurning`, `isFrozen`, `burnTurns`, `justThawed`)**: Allows contradictory combinations (e.g., simultaneously Burning and Frozen) and bloats every combat method with nested conditionals.
-
-### GoF Roles
-- **State**: `arena.state.FighterState`
-- **Concrete States**: `arena.state.NormalState`, `arena.state.BurningState`, `arena.state.FrozenState`
-- **Context**: `arena.composite.Fighter` (holds `private FighterState state`)
-
-### Real Code Excerpt (`src/arena/state/BurningState.java`)
 ```java
-@Override
-public String onTurnStart(Hero self) {
-    int actualDamage = self.takeDamage(BURN_DAMAGE);
-    remainingTurns--;
-    if (!self.isAlive()) {
-        return self.getName() + " takes " + actualDamage + " burn damage and is defeated!";
-    }
-    if (remainingTurns <= 0) {
-        self.setState(new NormalState());
-        return self.getName() + " takes " + actualDamage + " burn damage. The burn fades.";
-    }
-    return self.getName() + " takes " + actualDamage + " burn damage (" + remainingTurns + " burn turn left).";
+if (remainingTurns <= 0) {
+    self.setState(new NormalState());
+    return message + ". The burn fades.";
 }
 ```
 
-### Qualities Improved & Future-Change Example
-- **Maintainability & Modularity**: Thaw immunity lives cleanly across `FrozenState.onTurnEnd` and `NormalState`/`BurningState.onTurnEnd`.
-- **Extensibility**: Adding a **Stunned** or **Regenerating** state is one new class implementing `FighterState`, without modifying `NormalState` or `BattleEngine`.
+**What we gain.** Burn and freeze rules are each in their own place. A new state starts as a new class, although something must also apply it.
 
-### Honest Trade-off
-There is **no `DefeatedState` class** — `Defeated` is an HP check (`Fighter.getStateName()` returns `isAlive() ? state.getName() : "Defeated"`, and `isAlive()` guards in `Fighter` stop dead heroes from acting or taking status ticks). State objects allocate small short-lived instances on each transition, and reading the full transition graph requires visiting three small classes instead of one method (addressed visually by the state diagram in `docs/ARCHITECTURE.md`).
+**Limit.** "Defeated" is not a state class, just a check on HP. To follow all the transitions you have to read three files.
 
----
+## 4. Decorator
 
-## 4. Decorator Pattern
+**Problem.** A hero can take a sword (+8 attack) and a shield (-8 damage), in any order, during the match. A subclass for every combination would grow quickly.
 
-### Concrete Problem
-During combat, any fighter can equip **Sharp Weapon (+8 ATK)** and **Shield (−8 incoming damage, min 0)** once each, in **either order**. Bonuses must survive both damage and state changes, and burn ticks must still pass through an outer Shield decorator (burn damage was changed from **6 to 14** so Shield reduces it from `14 → 6` rather than cancelling it to `0`).
+**Solution.** `SharpWeaponDecorator` and `ShieldDecorator` wrap the hero. The wrapper replaces the hero in its team, so HP and state stay the same.
 
-> **Balance note (measured with `RandomStrategy` only)**: Combined over 20,000 seeded `RandomStrategy` matches (10,000 per starting order), the overall **50.99% Fire / 49.01% Ice** (~51/49) balance comes from choosing the **starting team at random**. Whoever moves first still wins about **63–65%** (`Fire first`: 64.90% Fire; `Ice first`: 62.92% Ice).
->
-> **Known limitation (`TacticalStrategy` mirror)**: When `TacticalStrategy` plays **both sides** (10,000 seeded matches per starting order), the team that moves first wins **100.00%** of matches (`Fire first`: 10,000 / 10,000 in 7 turns; `Ice first`: 10,000 / 10,000 in 11 turns).
-
-### Why It Fits
-`FighterDecorator` implements `Hero` and wraps another `Hero`, forwarding calls cleanly. Equipping a bonus simply wraps the existing member inside `Team` via `replaceMember(...)`. Passing `self` unchanged through `onTurnStart(Hero self)` and `onTurnEnd(Hero self)` guarantees that `BurningState` calls `self.takeDamage(14)` on the **outermost** decorator (reducing burn to **6** with a Shield).
-
-### Rejected Alternative
-- **Subclasses for every combination (`SharpenedFighter`, `ShieldedFighter`, `SharpenedShieldedFighter`)**: Causes exponential class explosion (`2^N` subclasses for `N` bonuses) and cannot easily upgrade an existing fighter instance mid-match without copying all HP/state fields.
-
-### GoF Roles
-- **Component**: `arena.composite.Hero`
-- **Base Decorator**: `arena.decorator.FighterDecorator`
-- **Concrete Decorators**: `arena.decorator.SharpWeaponDecorator`, `arena.decorator.ShieldDecorator`
-
-### Real Code Excerpt (`src/arena/decorator/FighterDecorator.java`)
 ```java
-@Override
 public List<String> onTurnStart() {
-    return onTurnStart(this); // preserves outermost decorator as `self`
-}
-
-@Override
-public List<String> onTurnStart(Hero self) {
-    return wrapped.onTurnStart(self);
+    return onTurnStart(this);
 }
 ```
 
-### Qualities Improved & Future-Change Example
-- **Extensibility & Reusability**: Each bonus rule (and duplicate guard) is self-contained in ~35 lines, and `Hero.estimateDamage(int)` lets strategies estimate damage polymorphically without importing `ShieldDecorator`. Adding a third bonus (e.g., `PowerRingDecorator`) still requires adding its query method to `Hero`, `Fighter`, and `FighterDecorator`, plus updates to `ActionType`, `GameAction`, `BattleEngine`, `ConsoleGame`, `ArenaHud`, and `HeroRenderer` (see `docs/ARCHITECTURE.md`).
-- **Maintainability**: Each bonus rule stays isolated and works regardless of wrapping order.
+Passing `this` matters: the burn damage then goes through the shield too, so 14 becomes 6.
 
-### Honest Trade-off
-Wrapped decorators add indirection during debugging and require discipline with `self` forwarding — calling `state.onTurnStart(this)` directly inside `Fighter` would silently bypass outer decorators. In addition, the once-per-fighter bonus queries (`hasSharpWeapon()`, `hasShield()`) sit on `Hero`, so the component interface currently knows about those two concrete bonuses.
+**What we gain.** Each bonus has its own small class, and the order does not matter.
 
----
+**Limit.** `Hero` has `hasSharpWeapon()` and `hasShield()`, so it knows about our two bonuses. A third one would mean changes in several files.
 
-## 5. Strategy Pattern
+## 5. Strategy
 
-### Concrete Problem
-The game needs multiple computer difficulty levels — **Easy** (matches the original random-with-KO behavior) and **Hard** (prioritizes lethal Storm and highest-threat knockouts, avoids wasted Freezes on frozen/immune enemies, and equips bonuses sensibly) — selectable at runtime in both GUI and Console mode, and deterministically testable with an injectable `Random`.
+**Problem.** We wanted an easy and a hard computer player without filling one class with `if` statements.
 
-### Why It Fits
-`AIStrategy` isolates the decision algorithm behind one small interface (`getName()`, `chooseAction(BattleEngine)`). `ComputerAI` holds a swappable `AIStrategy`, so neither `BattleEngine`, `ArenaCanvas`, nor `ConsoleGame` contains AI heuristics.
+**Solution.** `RandomStrategy` and `TacticalStrategy` implement `AIStrategy`. `ComputerAI` uses whichever was chosen. Strategies read the match through `BattleView`.
 
-### Rejected Alternative
-- **A `Difficulty` enum with `if (difficulty == HARD)` inside `ComputerAI`**: Forces editing one growing class whenever a new AI style is added and makes testing individual strategies harder.
-
-### GoF Roles
-- **Strategy**: `arena.strategy.AIStrategy` (reads the read-only `arena.strategy.BattleView` interface implemented by `BattleEngine`, avoiding any `arena.game <-> arena.strategy` cycle)
-- **Concrete Strategies**: `arena.strategy.RandomStrategy` ("Easy"), `arena.strategy.TacticalStrategy` ("Hard")
-- **Context**: `arena.game.ComputerAI`
-
-### Real Code Excerpt (`src/arena/game/ComputerAI.java`)
 ```java
-public void setStrategy(AIStrategy strategy) {
-    if (strategy == null) {
-        throw new IllegalArgumentException("AI strategy cannot be null.");
-    }
-    this.strategy = strategy;
-}
-
-public GameAction chooseAction(BattleEngine engine) {
-    return strategy.chooseAction(engine);
+public GameAction chooseAction(BattleView view) {
+    return strategy.chooseAction(view);
 }
 ```
 
-### Qualities Improved & Future-Change Example
-- **Flexibility & Ability to evolve**: Adding a **DefensiveStrategy** or **MonteCarloStrategy** requires one new class implementing `AIStrategy` and a menu option.
-- **Testability**: `RandomStrategy(new Random(seed))` and `TacticalStrategy(new Random(seed))` allow reproducible unit tests and 20,000-match balance benchmarks.
+**What we gain.** A new difficulty is a new class plus a menu option. We can pass a seeded `Random` to repeat a match in tests.
 
-### Honest Trade-off
-Adds a small package (`arena.strategy`) with four files (including `BattleView`). Strategies no longer depend on `arena.game` or concrete `ShieldDecorator` (they call `BattleView` and `Hero.estimateDamage(int)`).
+**Limit.** The hard strategy follows fixed priorities and can be predictable.
 
----
+## Why no Singleton?
 
-## Why No Singleton?
-A Singleton `BattleEngine` or `ComputerAI` would introduce hidden global mutable state, making it harder to reset matches, run 20,000 independent simulations in `ArenaTest`, or test multiple games safely. Instead, `ArenaCanvas`, `ConsoleGame`, and `ArenaTest` each instantiate their own engine and AI objects.
+The tests run thousands of matches. With one shared engine, each match could leave data behind for the next, so each caller creates its own.
+
+## About balance
+
+We changed burn damage from 6 to 14 and pick the first team at random. With random moves, over 10,000 matches for each starting order, Fire wins 50.99% and Ice 49.01%. The team that starts still wins about 63 to 65%. When the hard strategy plays both sides, the starting team won every match.
