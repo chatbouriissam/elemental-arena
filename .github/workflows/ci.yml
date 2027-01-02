@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master, polish, audit-fixes]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile, copy fonts, and run tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x build.sh
+          ./build.sh --build-only
+          test -f out/fonts/CaveatBrush-Regular.ttf
+          test -f out/fonts/OFL.txt
+          java -Djava.awt.headless=true -cp out ArenaTest
+
+      - name: Compile, copy fonts, and run tests (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call build.bat --build-only
+          if not exist out\fonts\CaveatBrush-Regular.ttf exit /b 1
+          if not exist out\fonts\OFL.txt exit /b 1
+          java -Djava.awt.headless=true -cp out ArenaTest
