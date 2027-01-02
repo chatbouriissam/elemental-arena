@@ -17,6 +17,11 @@ public class ShieldDecorator extends FighterDecorator {
     }
 
     @Override
+    public int estimateDamage(int amount) {
+        return wrapped.estimateDamage(Math.max(0, amount - DAMAGE_REDUCTION));
+    }
+
+    @Override
     public int takeDamage(int amount) {
         int reduced = Math.max(0, amount - DAMAGE_REDUCTION);
         return wrapped.takeDamage(reduced);

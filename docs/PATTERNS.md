@@ -30,12 +30,12 @@ int totalActualDamage = enemyComposite.takeDamage(halfDamage);
 ```
 
 ### Qualities Improved & Future-Change Example
-- **Modularity & Separation of responsibilities**: `Team` owns aggregation; `BattleEngine` calls one method.
-- **Extensibility**: Adding a 3rd fighter per team, a summoned companion, or even a nested sub-squad requires zero changes to `performTeamAttack(...)`.
+- **Modularity & Separation of responsibilities**: `Team` owns aggregation; `BattleEngine` calls one method (`enemyComposite.takeDamage(halfDamage)`).
 - **Maintainability**: Eliminates dummy methods and impossible `null` returns on `Team`.
+- **Current scope (honest limitation)**: `Team` holds `List<Hero>` rather than `List<Combatant>`, so this is a **1-level Composite** (it cannot nest sub-`Team` squads without refactoring `Team` and callers expecting `Hero`). While `performTeamAttack(...)` handles any team size, the UI (`ArenaCanvas`, `ArenaAnimator`, `ArenaInputController`) currently assumes 2 heroes per side.
 
 ### Honest Trade-off
-Splitting `Combatant` and `Hero` adds one extra interface (`Hero`), and `Team` exposes `List<Hero>` instead of `List<Combatant>` so callers needing attack/state/bonuses don't have to downcast.
+Splitting `Combatant` and `Hero` adds one extra interface (`Hero`), and `Team` exposes `List<Hero>` instead of `List<Combatant>` so callers needing attack/state/bonuses don't have to downcast — at the cost of preventing nested sub-`Team`s.
 
 ---
 
@@ -66,7 +66,7 @@ this.computerTeam = buildTeam("Computer (" + computerFaction.getDisplayName() + 
 
 ### Qualities Improved & Future-Change Example
 - **Reusability & Consistency**: Guarantees a Fire Mage never receives an Ice Wand or blue particle theme.
-- **Flexibility & Extensibility**: Adding a **Lightning** faction means creating `LightningFactory` and registering it in `FactionRegistry` — `BattleEngine.buildTeam(...)` and `ArenaCanvas` stay untouched.
+- **Flexibility & Extensibility**: Adding a new faction (e.g., **Lightning**) keeps `BattleEngine.buildTeam(...)`, `Team`, `ArenaHud`, and `ArenaAnimator` unchanged, though you still touch `Faction.java` (enum + `opposite()` if >2 factions), a new `LightningFactory.java`, `FactionRegistry.java`, `ArenaOverlays.java` (start buttons), `ArenaInputController.java` (click handlers), `ConsoleGame.java` (`askFaction`), and optionally `HeroRenderer.java` (custom painters; fallback painters exist). See `docs/ARCHITECTURE.md` for the full list.
 - **Separation of responsibilities**: Pure `FactionTheme.Rgb` records keep `java.awt.Color` strictly inside `arena.ui.ThemeColors`.
 
 ### Honest Trade-off
@@ -112,7 +112,7 @@ public String onTurnStart(Hero self) {
 - **Extensibility**: Adding a **Stunned** or **Regenerating** state is one new class implementing `FighterState`, without modifying `NormalState` or `BattleEngine`.
 
 ### Honest Trade-off
-State objects allocate small short-lived instances on each transition, and reading the full transition graph requires visiting three small classes instead of one method (addressed visually by the state diagram in `docs/ARCHITECTURE.md`).
+There is **no `DefeatedState` class** — `Defeated` is an HP check (`Fighter.getStateName()` returns `isAlive() ? state.getName() : "Defeated"`, and `isAlive()` guards in `Fighter` stop dead heroes from acting or taking status ticks). State objects allocate small short-lived instances on each transition, and reading the full transition graph requires visiting three small classes instead of one method (addressed visually by the state diagram in `docs/ARCHITECTURE.md`).
 
 ---
 
@@ -150,11 +150,11 @@ public List<String> onTurnStart(Hero self) {
 ```
 
 ### Qualities Improved & Future-Change Example
-- **Extensibility & Reusability**: Adding a third bonus (e.g., `HasteDecorator` or `RegenDecorator`) adds one small subclass without touching `Fighter` or existing decorators.
-- **Maintainability**: Each bonus rule (and duplicate guard) is self-contained in ~35 lines.
+- **Extensibility & Reusability**: Each bonus rule (and duplicate guard) is self-contained in ~35 lines, and `Hero.estimateDamage(int)` lets strategies estimate damage polymorphically without importing `ShieldDecorator`. Adding a third bonus (e.g., `PowerRingDecorator`) still requires adding its query method to `Hero`, `Fighter`, and `FighterDecorator`, plus updates to `ActionType`, `GameAction`, `BattleEngine`, `ConsoleGame`, `ArenaHud`, and `HeroRenderer` (see `docs/ARCHITECTURE.md`).
+- **Maintainability**: Each bonus rule stays isolated and works regardless of wrapping order.
 
 ### Honest Trade-off
-Wrapped decorators add indirection during debugging and require discipline with `self` forwarding — calling `state.onTurnStart(this)` directly inside `Fighter` would silently bypass outer decorators.
+Wrapped decorators add indirection during debugging and require discipline with `self` forwarding — calling `state.onTurnStart(this)` directly inside `Fighter` would silently bypass outer decorators. In addition, the once-per-fighter bonus queries (`hasSharpWeapon()`, `hasShield()`) sit on `Hero`, so the component interface currently knows about those two concrete bonuses.
 
 ---
 
@@ -170,7 +170,7 @@ The game needs multiple computer difficulty levels — **Easy** (matches the ori
 - **A `Difficulty` enum with `if (difficulty == HARD)` inside `ComputerAI`**: Forces editing one growing class whenever a new AI style is added and makes testing individual strategies harder.
 
 ### GoF Roles
-- **Strategy**: `arena.strategy.AIStrategy`
+- **Strategy**: `arena.strategy.AIStrategy` (reads the read-only `arena.strategy.BattleView` interface implemented by `BattleEngine`, avoiding any `arena.game <-> arena.strategy` cycle)
 - **Concrete Strategies**: `arena.strategy.RandomStrategy` ("Easy"), `arena.strategy.TacticalStrategy` ("Hard")
 - **Context**: `arena.game.ComputerAI`
 
@@ -193,7 +193,7 @@ public GameAction chooseAction(BattleEngine engine) {
 - **Testability**: `RandomStrategy(new Random(seed))` and `TacticalStrategy(new Random(seed))` allow reproducible unit tests and 20,000-match balance benchmarks.
 
 ### Honest Trade-off
-Adds a small package (`arena.strategy`) with three files; for simple heuristics, `TacticalStrategy` still depends on reading `BattleEngine`'s public state (`getActiveTeam`, `getEnemyTeam`, `getLegalActions`).
+Adds a small package (`arena.strategy`) with four files (including `BattleView`). Strategies no longer depend on `arena.game` or concrete `ShieldDecorator` (they call `BattleView` and `Hero.estimateDamage(int)`).
 
 ---
 

@@ -1,6 +1,8 @@
 package arena.ui;
 
 import arena.composite.Team;
+import arena.game.ActionResult;
+import arena.game.ActionResult.TurnStartDamage;
 import arena.game.BattleEngine;
 import arena.model.ActionType;
 import arena.model.Faction;
@@ -36,10 +38,7 @@ class ArenaAnimator {
         double elapsed;
         double duration;
         boolean impactTriggered;
-        int[] enemyPrevHp;
-        int[] playerPrevHp;
-        String[] enemyPrevState;
-        String[] playerPrevState;
+        ActionResult result;
         String pendingEventMessage;
     }
 
@@ -263,13 +262,12 @@ class ArenaAnimator {
         Color elemColor = ThemeColors.toColor(ThemeColors.themeOf(anim.faction).accent());
         showEvent(anim.pendingEventMessage);
 
-        Team targetTeam = anim.isPlayerActor ? engine.getComputerTeam() : engine.getPlayerTeam();
-        int[] prevHp = anim.isPlayerActor ? anim.enemyPrevHp : anim.playerPrevHp;
+        ActionResult result = anim.result;
         float[] targetFlash = anim.isPlayerActor ? enemyHitFlash : playerHitFlash;
 
         if (anim.type == ActionType.SINGLE_ATTACK) {
             Point2D.Double pos = ArenaCanvas.getHeroCenter(w, h, !anim.isPlayerActor, anim.targetIndex);
-            int dmg = Math.max(0, prevHp[anim.targetIndex] - targetTeam.getMember(anim.targetIndex).getHp());
+            int dmg = result.directDamageFor(anim.targetIndex);
             targetFlash[anim.targetIndex] = 1f;
             shakeStrength = Math.max(shakeStrength, 10 * scale);
             spawnBurst(pos.x, pos.y - 70 * scale, elemColor, 26, scale);
@@ -279,8 +277,8 @@ class ArenaAnimator {
         } else if (anim.type == ActionType.TEAM_ATTACK) {
             shakeStrength = Math.max(shakeStrength, 14 * scale);
             for (int i = 0; i < 2; i++) {
-                int dmg = prevHp[i] - targetTeam.getMember(i).getHp();
-                if (prevHp[i] > 0) {
+                if (result.wasTargetHit(i)) {
+                    int dmg = result.directDamageFor(i);
                     Point2D.Double pos = ArenaCanvas.getHeroCenter(w, h, !anim.isPlayerActor, i);
                     targetFlash[i] = 1f;
                     spawnBurst(pos.x, pos.y - 70 * scale, elemColor, 22, scale);
@@ -297,6 +295,19 @@ class ArenaAnimator {
             Point2D.Double pos = ArenaCanvas.getHeroCenter(w, h, anim.isPlayerActor, anim.actorIndex);
             spawnBurst(pos.x, pos.y - 80 * scale, new Color(102, 228, 255), 20, scale);
             spawnFloatingText("SHIELD!", pos.x, pos.y - 175 * scale, new Color(148, 240, 255), (int) (28 * scale));
+        }
+    }
+
+    void showTurnStartDamages(List<TurnStartDamage> ticks, int w, int h, double scale) {
+        if (ticks == null || ticks.isEmpty()) {
+            return;
+        }
+        Color burnColor = new Color(255, 168, 56);
+        for (TurnStartDamage tick : ticks) {
+            Point2D.Double pos = ArenaCanvas.getHeroCenter(w, h, tick.isPlayerSide(), tick.heroIndex());
+            spawnBurst(pos.x, pos.y - 85 * scale, burnColor, 14, scale);
+            spawnFloatingText("-" + tick.damage() + " BURN",
+                    pos.x, pos.y - 195 * scale, burnColor, (int) (24 * scale));
         }
     }
 

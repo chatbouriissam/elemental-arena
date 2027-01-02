@@ -1,6 +1,5 @@
 package arena.strategy;
 
-import arena.game.BattleEngine;
 import arena.model.GameAction;
 
 /**
@@ -14,7 +13,7 @@ public interface AIStrategy {
     String getName();
 
     /**
-     * Selects one legal action for the active team in {@code engine}.
+     * Selects one legal action for the active team in {@code view}.
      */
-    GameAction chooseAction(BattleEngine engine);
+    GameAction chooseAction(BattleView view);
 }

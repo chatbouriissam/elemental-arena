@@ -2,6 +2,8 @@ package arena.ui;
 
 import arena.composite.Hero;
 import arena.composite.Team;
+import arena.game.ActionResult;
+import arena.game.ActionResult.TurnStartDamage;
 import arena.game.BattleEngine;
 import arena.game.ComputerAI;
 import arena.model.ActionType;
@@ -46,6 +48,7 @@ public class ArenaCanvas extends JPanel {
     private Faction playerFaction = Faction.ICE;
 
     private transient BattleEngine engine;
+    private transient ActionResult pendingResult;
     private final transient ComputerAI computerAI = new ComputerAI();
     private final transient ArenaAnimator animator = new ArenaAnimator(new Random());
     private final transient ArenaHud hud = new ArenaHud();
@@ -122,6 +125,7 @@ public class ArenaCanvas extends JPanel {
     void startMatch(Faction faction) {
         this.playerFaction = faction;
         this.engine = new BattleEngine(faction);
+        this.pendingResult = null;
         this.screenMode = ScreenMode.BATTLE;
         this.selectedHeroIndex = -1;
         this.enemyDelayTimer = 0;
@@ -139,6 +143,7 @@ public class ArenaCanvas extends JPanel {
 
     void returnToStart() {
         this.screenMode = ScreenMode.START;
+        this.pendingResult = null;
         this.animator.setActiveAnimation(null);
         this.selectedHeroIndex = -1;
         this.inputPhase = InputPhase.CHOOSE_HERO;
@@ -173,7 +178,7 @@ public class ArenaCanvas extends JPanel {
 
         boolean animFinished = animator.tick(dt, engine, playerFaction, w, h, scale);
         if (animFinished) {
-            afterActionAnimationFinished();
+            afterActionAnimationFinished(w, h, scale);
         } else if (animator.getActiveAnimation() == null && screenMode == ScreenMode.BATTLE) {
             advanceTurnStateMachine(dt);
         }
@@ -216,22 +221,6 @@ public class ArenaCanvas extends JPanel {
         anim.targetIndex = action.targetIndex();
         anim.faction = actor.getFaction();
         anim.duration = (action.type() == ActionType.TEAM_ATTACK) ? 0.95 : 0.78;
-        anim.enemyPrevHp = new int[]{
-                engine.getComputerTeam().getMember(0).getHp(),
-                engine.getComputerTeam().getMember(1).getHp()
-        };
-        anim.playerPrevHp = new int[]{
-                engine.getPlayerTeam().getMember(0).getHp(),
-                engine.getPlayerTeam().getMember(1).getHp()
-        };
-        anim.enemyPrevState = new String[]{
-                engine.getComputerTeam().getMember(0).getStateName(),
-                engine.getComputerTeam().getMember(1).getStateName()
-        };
-        anim.playerPrevState = new String[]{
-                engine.getPlayerTeam().getMember(0).getStateName(),
-                engine.getPlayerTeam().getMember(1).getStateName()
-        };
 
         String actorName = actor.getName();
         String targetName = (action.type() == ActionType.SINGLE_ATTACK)
@@ -239,46 +228,33 @@ public class ArenaCanvas extends JPanel {
                 .getMember(action.targetIndex()).getName()
                 : "";
 
-        engine.executeAction(action);
+        ActionResult result = engine.executeAction(action);
+        anim.result = result;
+        anim.pendingEventMessage = buildShortMessage(actorName, targetName, result);
 
-        anim.pendingEventMessage = buildShortMessage(
-                actorName, targetName, action, isPlayerActor,
-                anim.enemyPrevHp, anim.playerPrevHp,
-                anim.enemyPrevState, anim.playerPrevState
-        );
-
+        this.pendingResult = result;
         this.animator.setActiveAnimation(anim);
         this.inputPhase = InputPhase.ANIMATING;
         this.selectedHeroIndex = -1;
     }
 
-    private String buildShortMessage(String actorName, String targetName, GameAction action,
-                                     boolean isPlayerActor, int[] prevEnemyHp, int[] prevPlayerHp,
-                                     String[] prevEnemyState, String[] prevPlayerState) {
-        Team targetTeam = isPlayerActor ? engine.getComputerTeam() : engine.getPlayerTeam();
-        int[] prevHp = isPlayerActor ? prevEnemyHp : prevPlayerHp;
-        String[] prevState = isPlayerActor ? prevEnemyState : prevPlayerState;
-
+    private String buildShortMessage(String actorName, String targetName, ActionResult result) {
+        GameAction action = result.action();
         switch (action.type()) {
             case SINGLE_ATTACK: {
-                Hero target = targetTeam.getMember(action.targetIndex());
-                int dmg = Math.max(0, prevHp[action.targetIndex()] - target.getHp());
-                if (!target.isAlive()) {
+                int idx = action.targetIndex();
+                int dmg = result.directDamageFor(idx);
+                if (result.wasDefeatedByAttack(idx)) {
                     return actorName + " defeated " + targetName + "!";
                 }
-                String newState = target.getStateName();
-                if (!newState.equals(prevState[action.targetIndex()])) {
-                    return actorName + " hit " + targetName + " for " + dmg + " — " + newState + "!";
+                if (result.statusChanged()) {
+                    return actorName + " hit " + targetName + " for " + dmg
+                            + " — " + result.targetStateAfterHit() + "!";
                 }
                 return actorName + " hit " + targetName + " for " + dmg + "!";
             }
-            case TEAM_ATTACK: {
-                int total = 0;
-                for (int i = 0; i < 2; i++) {
-                    total += Math.max(0, prevHp[i] - targetTeam.getMember(i).getHp());
-                }
-                return actorName + " unleashed Storm (" + total + " total damage)!";
-            }
+            case TEAM_ATTACK:
+                return actorName + " unleashed Storm (" + result.totalDirectDamage() + " total damage)!";
             case SHARP_WEAPON:
                 return actorName + " sharpened its blade (+8 ATK)!";
             case SHIELD:
@@ -288,22 +264,25 @@ public class ArenaCanvas extends JPanel {
         }
     }
 
-    private void afterActionAnimationFinished() {
+    private void afterActionAnimationFinished(int w, int h, double scale) {
+        ActionResult result = this.pendingResult;
+        this.pendingResult = null;
+
         if (engine.isGameOver()) {
             screenMode = ScreenMode.GAME_OVER;
             return;
         }
-        List<String> log = engine.getBattleLog();
-        if (!log.isEmpty()) {
-            String tail = log.get(log.size() - 1);
-            if (tail.contains("burn damage")) {
-                animator.showEvent(tail);
-            }
-            for (int i = Math.max(0, log.size() - 5); i < log.size(); i++) {
-                if (log.get(i).contains("turn skipped")) {
-                    animator.showEvent("Turn skipped — all heroes were frozen!");
-                    break;
+        if (result != null) {
+            List<TurnStartDamage> ticks = result.turnStartDamages();
+            if (!ticks.isEmpty()) {
+                animator.showTurnStartDamages(ticks, w, h, scale);
+                if (!result.turnSkipped()) {
+                    TurnStartDamage tick = ticks.get(ticks.size() - 1);
+                    animator.showEvent(tick.heroName() + " takes " + tick.damage() + " burn damage!");
                 }
+            }
+            if (result.turnSkipped()) {
+                animator.showEvent("Turn skipped — all heroes were frozen!");
             }
         }
 

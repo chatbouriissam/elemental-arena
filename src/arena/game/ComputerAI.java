@@ -2,6 +2,7 @@ package arena.game;
 
 import arena.model.GameAction;
 import arena.strategy.AIStrategy;
+import arena.strategy.BattleView;
 import arena.strategy.RandomStrategy;
 
 import java.util.Random;
@@ -39,7 +40,7 @@ public class ComputerAI {
         this.strategy = strategy;
     }
 
-    public GameAction chooseAction(BattleEngine engine) {
-        return strategy.chooseAction(engine);
+    public GameAction chooseAction(BattleView view) {
+        return strategy.chooseAction(view);
     }
 }

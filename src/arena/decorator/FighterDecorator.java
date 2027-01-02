@@ -84,6 +84,11 @@ public abstract class FighterDecorator implements Hero {
     }
 
     @Override
+    public int estimateDamage(int amount) {
+        return wrapped.estimateDamage(amount);
+    }
+
+    @Override
     public int takeDamage(int amount) {
         return wrapped.takeDamage(amount);
     }
