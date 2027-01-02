@@ -148,7 +148,7 @@ public class ArenaCanvas extends JPanel {
             this.animator.showEvent("You move first!");
         } else {
             this.inputPhase = InputPhase.ENEMY_TURN;
-            this.enemyDelayTimer = 0.75;
+            this.enemyDelayTimer = 0.56;
             this.animator.showEvent("Enemy moves first!");
         }
         requestFocusInWindow();
@@ -218,7 +218,7 @@ public class ArenaCanvas extends JPanel {
         } else if (!engine.isPlayerTurn()) {
             selectedHeroIndex = -1;
             inputPhase = InputPhase.ENEMY_TURN;
-            enemyDelayTimer = 0.45;
+            enemyDelayTimer = 0.34;
         } else if (inputPhase == InputPhase.ANIMATING) {
             inputPhase = InputPhase.CHOOSE_HERO;
         }
@@ -234,7 +234,7 @@ public class ArenaCanvas extends JPanel {
         anim.type = action.type();
         anim.targetIndex = action.targetIndex();
         anim.faction = actor.getFaction();
-        anim.duration = (action.type() == ActionType.TEAM_ATTACK) ? 0.95 : 0.78;
+        anim.duration = (action.type() == ActionType.TEAM_ATTACK) ? 0.72 : 0.58;
 
         String actorName = actor.getName();
         String targetName = (action.type() == ActionType.SINGLE_ATTACK)
@@ -304,7 +304,7 @@ public class ArenaCanvas extends JPanel {
             inputPhase = InputPhase.CHOOSE_HERO;
         } else {
             inputPhase = InputPhase.ENEMY_TURN;
-            enemyDelayTimer = 0.55;
+            enemyDelayTimer = 0.41;
         }
     }
 
