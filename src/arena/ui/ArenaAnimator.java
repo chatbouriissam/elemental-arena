@@ -400,7 +400,7 @@ class ArenaAnimator {
             eg.setComposite(alphaOf(alpha));
             eg.translate(wx, h * 0.56);
             eg.setPaint(cachedWavePaint);
-            scratchEllipse.setFrame(-radius, -140 * scale, radius * 2, 280 * scale);
+            scratchEllipse.setFrame(-radius, -radius, radius * 2, radius * 2);
             eg.fill(scratchEllipse);
             eg.dispose();
         } else if (activeAnim.type == ActionType.SHIELD) {

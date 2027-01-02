@@ -317,8 +317,7 @@ classDiagram
             +toColor(rgb Rgb, alpha int)$ Color
         }
         class UiFonts {
-            -PREFERRED_DISPLAY String$
-            -BUNDLED_DISPLAY_RESOURCE String$
+            -BUNDLED_FONT_RESOURCE String$
             +getDisplayFamilyName()$ String
             +display(size float)$ Font
             +readable(style int, size float)$ Font
@@ -351,10 +350,15 @@ classDiagram
             -overlays ArenaOverlays
             -input ArenaInputController
             -selectedHeroIndex int
-            -enemyDelayTimer double
+            -stageTimer double
+            -introElapsed double
+            -plannedEnemyAction GameAction
+            -lastOutcomeSentence String
+            -lastActorWasPlayer boolean
             -lastTickNanos long
             -loopTimer Timer
             -bgCache BufferedImage
+            -battleBgCache BufferedImage
             -bgCacheW int
             -bgCacheH int
             -bgCacheFaction Faction

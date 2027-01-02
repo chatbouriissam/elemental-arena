@@ -76,6 +76,7 @@ public class ArenaCanvas extends JPanel {
     private final Timer loopTimer;
 
     private transient BufferedImage bgCache;
+    private transient BufferedImage battleBgCache;
     private int bgCacheW = -1;
     private int bgCacheH = -1;
     private Faction bgCacheFaction;
@@ -538,11 +539,9 @@ public class ArenaCanvas extends JPanel {
         }
 
         ensureBgCache(w, h);
-        if (bgCache != null) {
-            worldG.drawImage(bgCache, 0, 0, null);
-        }
-        if (screenMode != ScreenMode.START) {
-            drawHeroFactionGlows(worldG, w, h);
+        BufferedImage activeBg = (screenMode == ScreenMode.START) ? bgCache : battleBgCache;
+        if (activeBg != null) {
+            worldG.drawImage(activeBg, 0, 0, null);
         }
         animator.drawAmbientParticles(worldG, w, h);
         if (screenMode != ScreenMode.START) {
@@ -580,19 +579,44 @@ public class ArenaCanvas extends JPanel {
     }
 
     private void ensureBgCache(int w, int h) {
-        if (bgCache != null && bgCacheW == w && bgCacheH == h && bgCacheFaction == playerFaction) {
+        if (bgCache != null && battleBgCache != null
+                && bgCacheW == w && bgCacheH == h && bgCacheFaction == playerFaction) {
             return;
         }
         bgCacheW = w;
         bgCacheH = h;
         bgCacheFaction = playerFaction;
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = img.createGraphics();
+
+        // Neutral unified twilight backdrop for the start screen.
+        BufferedImage neutral = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = neutral.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         drawBackground(g, w, h);
         drawGround(g, w, h);
         g.dispose();
-        bgCache = img;
+        bgCache = neutral;
+
+        // Battle backdrop reuses the unified twilight scene with soft, seamless hero-side glows baked in.
+        BufferedImage battle = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D bg = battle.createGraphics();
+        bg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        bg.drawImage(neutral, 0, 0, null);
+        drawSideGlow(bg, w * 0.21, h * 0.66, Math.min(w, h) * 0.44, playerFaction);
+        drawSideGlow(bg, w * 0.79, h * 0.66, Math.min(w, h) * 0.44, playerFaction.opposite());
+        bg.dispose();
+        battleBgCache = battle;
+    }
+
+    private void drawSideGlow(Graphics2D g, double cx, double cy, double radius, Faction faction) {
+        Color c = ThemeColors.toColor(ThemeColors.themeOf(faction).glow(), 54);
+        Color mid = new Color(c.getRed(), c.getGreen(), c.getBlue(), 22);
+        Color clear = new Color(c.getRed(), c.getGreen(), c.getBlue(), 0);
+        // Full circle matching RadialGradientPaint radius so the glow never clips into a hard oval edge.
+        g.setPaint(new RadialGradientPaint(
+                new Point2D.Double(cx, cy), (float) radius,
+                new float[]{0f, 0.55f, 1f},
+                new Color[]{c, mid, clear}));
+        g.fill(new Ellipse2D.Double(cx - radius, cy - radius, radius * 2, radius * 2));
     }
 
     private void drawBackground(Graphics2D g, int w, int h) {
@@ -700,37 +724,6 @@ public class ArenaCanvas extends JPanel {
         g.draw(new Ellipse2D.Double(w / 2.0 - ringW / 2, h * 0.72 - ringH / 2, ringW, ringH));
         g.setColor(new Color(236, 230, 245, 24));
         g.draw(new Ellipse2D.Double(w / 2.0 - ringW * 0.36, h * 0.72 - ringH * 0.36, ringW * 0.72, ringH * 0.72));
-    }
-
-    private void drawHeroFactionGlows(Graphics2D g, int w, int h) {
-        drawSideGlow(g, w * 0.21, h * 0.67, Math.min(w, h) * 0.42, playerFaction);
-        drawSideGlow(g, w * 0.79, h * 0.67, Math.min(w, h) * 0.42, playerFaction.opposite());
-    }
-
-    private transient RadialGradientPaint cachedLeftGlow;
-    private transient RadialGradientPaint cachedRightGlow;
-    private Faction cachedGlowFaction;
-    private double cachedGlowW = -1;
-    private double cachedGlowH = -1;
-
-    private void drawSideGlow(Graphics2D g, double cx, double cy, double radius, Faction faction) {
-        if (cachedGlowFaction != playerFaction || Math.abs(cachedGlowW - getWidth()) > 1
-                || Math.abs(cachedGlowH - getHeight()) > 1) {
-            cachedGlowFaction = playerFaction;
-            cachedGlowW = getWidth();
-            cachedGlowH = getHeight();
-            Color lGlow = ThemeColors.toColor(ThemeColors.themeOf(playerFaction).glow(), 56);
-            Color rGlow = ThemeColors.toColor(ThemeColors.themeOf(playerFaction.opposite()).glow(), 56);
-            double r = Math.min(cachedGlowW, cachedGlowH) * 0.42;
-            cachedLeftGlow = new RadialGradientPaint(
-                    new Point2D.Double(cachedGlowW * 0.21, cachedGlowH * 0.67), (float) r,
-                    new float[]{0f, 1f}, new Color[]{lGlow, new Color(lGlow.getRed(), lGlow.getGreen(), lGlow.getBlue(), 0)});
-            cachedRightGlow = new RadialGradientPaint(
-                    new Point2D.Double(cachedGlowW * 0.79, cachedGlowH * 0.67), (float) r,
-                    new float[]{0f, 1f}, new Color[]{rGlow, new Color(rGlow.getRed(), rGlow.getGreen(), rGlow.getBlue(), 0)});
-        }
-        g.setPaint(faction == playerFaction ? cachedLeftGlow : cachedRightGlow);
-        g.fill(new Ellipse2D.Double(cx - radius, cy - radius * 0.65, radius * 2, radius * 1.3));
     }
 
     private void drawHeroes(Graphics2D g, int w, int h, double scale) {

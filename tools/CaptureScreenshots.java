@@ -57,6 +57,8 @@ public class CaptureScreenshots {
         Method setActiveAnim = animatorObj.getClass().getDeclaredMethod("setActiveAnimation",
                 Class.forName("arena.ui.ArenaAnimator$ActiveAnimation"));
         setActiveAnim.setAccessible(true);
+        Method skipPause = ArenaCanvas.class.getDeclaredMethod("skipCurrentPause");
+        skipPause.setAccessible(true);
         Method showEvent = animatorObj.getClass().getDeclaredMethod("showEvent", String.class);
         showEvent.setAccessible(true);
         Method resetForMatch = animatorObj.getClass().getDeclaredMethod("resetForMatch", BattleEngine.class, Faction.class);
@@ -84,7 +86,7 @@ public class CaptureScreenshots {
         startMatch.invoke(canvas, Faction.FIRE);
         BattleEngine engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.FIRE, true);
-        setPlayerChooseHero(canvas, inputPhaseF);
+        skipPause.invoke(canvas); // skip coin toss intro cleanly
         resetForMatch.invoke(animatorObj, engine, Faction.FIRE);
         showEvent.invoke(animatorObj, "You move first!");
         advanceTicks(canvas, tick, lastTickF, 6);
@@ -99,27 +101,26 @@ public class CaptureScreenshots {
 
         // 4. Burning (Fire Warrior strikes Ice Warrior -> Burning state with flames!).
         executeAnim.invoke(canvas, GameAction.singleAttack(0, 0), true);
-        advanceTicks(canvas, tick, lastTickF, 8); // mid-impact + flames visible
+        advanceTicks(canvas, tick, lastTickF, 12); // mid-impact + flames visible
         save(canvas, "04-burning.png");
-        finishCurrentAnim(canvas, tick, lastTickF, 12);
+        finishCurrentAnim(canvas, tick, lastTickF, 15);
 
         // 5. Frozen (Ice Mage strikes Fire Warrior -> Frozen crystal overlay!).
-        // Ensure we are on Ice's turn cleanly via a fresh Ice-first match or natural turn.
         startMatch.invoke(canvas, Faction.ICE);
         engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.ICE, true);
-        setPlayerChooseHero(canvas, inputPhaseF);
+        skipPause.invoke(canvas);
         resetForMatch.invoke(animatorObj, engine, Faction.ICE);
         advanceTicks(canvas, tick, lastTickF, 3);
         executeAnim.invoke(canvas, GameAction.singleAttack(1, 0), true); // Ice Mage freezes Fire Warrior
-        advanceTicks(canvas, tick, lastTickF, 8);
+        advanceTicks(canvas, tick, lastTickF, 12);
         save(canvas, "05-frozen.png");
 
         // 6. Bonuses (Fire Warrior with both Sword and Shield equipped via real actions).
         startMatch.invoke(canvas, Faction.FIRE);
         engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.FIRE, true);
-        setPlayerChooseHero(canvas, inputPhaseF);
+        skipPause.invoke(canvas);
         resetForMatch.invoke(animatorObj, engine, Faction.FIRE);
         // Turn 1: Fire Warrior equips Sharp Weapon
         engine.executeAction(GameAction.sharpWeapon(0));
@@ -127,9 +128,9 @@ public class CaptureScreenshots {
         engine.executeAction(GameAction.sharpWeapon(0));
         // Turn 3: Fire Warrior equips Shield (both bonuses now active!)
         executeAnim.invoke(canvas, GameAction.shield(0), true);
-        advanceTicks(canvas, tick, lastTickF, 7);
+        advanceTicks(canvas, tick, lastTickF, 10);
         // Select Fire Warrior afterwards to show EQUIPPED stamps on both cards!
-        finishCurrentAnim(canvas, tick, lastTickF, 10);
+        finishCurrentAnim(canvas, tick, lastTickF, 15);
         // Turn 4: Ice Warrior strikes Fire Mage so it's player turn 5 cleanly
         engine.executeAction(GameAction.singleAttack(0, 1));
         setPlayerChooseHero(canvas, inputPhaseF);
@@ -144,10 +145,10 @@ public class CaptureScreenshots {
         startMatch.invoke(canvas, Faction.FIRE);
         engine = (BattleEngine) engineF.get(canvas);
         engine.startNewMatch(Faction.FIRE, true);
-        setPlayerChooseHero(canvas, inputPhaseF);
+        skipPause.invoke(canvas);
         resetForMatch.invoke(animatorObj, engine, Faction.FIRE);
         executeAnim.invoke(canvas, GameAction.teamAttack(1), true); // Fire Mage unleashes Storm
-        advanceTicks(canvas, tick, lastTickF, 9); // mid-wave impact!
+        advanceTicks(canvas, tick, lastTickF, 12); // mid-wave impact!
         save(canvas, "07-storm.png");
 
         // 8. End screen (Victory reached via real game actions).
@@ -165,6 +166,9 @@ public class CaptureScreenshots {
         syncStats.invoke(animatorObj, engine);
         setActiveAnim.invoke(animatorObj, new Object[]{null});
         // Let ArenaCanvas transition naturally to GAME_OVER.
+        inputPhaseF.set(canvas, java.util.Arrays.stream(inputPhaseF.getType().getEnumConstants())
+                .filter(e -> "ENEMY_BANNER".equals(e.toString()))
+                .findFirst().orElseThrow());
         advanceTicks(canvas, tick, lastTickF, 4);
         if (!"GAME_OVER".equals(screenModeF.get(canvas).toString())) {
             throw new IllegalStateException("Expected GAME_OVER screen, got " + screenModeF.get(canvas));
@@ -175,7 +179,10 @@ public class CaptureScreenshots {
     }
 
     private static void setPlayerChooseHero(ArenaCanvas canvas, Field inputPhaseF) throws Exception {
-        inputPhaseF.set(canvas, inputPhaseF.getType().getEnumConstants()[0]); // CHOOSE_HERO
+        Object chooseHero = java.util.Arrays.stream(inputPhaseF.getType().getEnumConstants())
+                .filter(e -> "CHOOSE_HERO".equals(e.toString()))
+                .findFirst().orElseThrow();
+        inputPhaseF.set(canvas, chooseHero);
     }
 
     private static void advanceTicks(ArenaCanvas canvas, Method tick, Field lastTickF, int count) throws Exception {
