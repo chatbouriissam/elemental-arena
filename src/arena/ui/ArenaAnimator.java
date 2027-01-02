@@ -48,6 +48,35 @@ class ArenaAnimator {
         boolean rising;
     }
 
+    private static final AlphaComposite[] ALPHA_STEPS = new AlphaComposite[33];
+    static {
+        for (int i = 0; i < ALPHA_STEPS.length; i++) {
+            ALPHA_STEPS[i] = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, i / 32f);
+        }
+    }
+
+    private static AlphaComposite alphaOf(float alpha) {
+        int idx = Math.max(0, Math.min(32, Math.round(alpha * 32f)));
+        return ALPHA_STEPS[idx];
+    }
+
+    private final Ellipse2D.Double scratchEllipse = new Ellipse2D.Double();
+    private final java.util.Map<Integer, Font> floatFontCache = new java.util.HashMap<>();
+    private final java.util.Map<Integer, BasicStroke> strokeCache = new java.util.HashMap<>();
+    private Faction cachedWaveFaction;
+    private float cachedWaveRadius = -1f;
+    private RadialGradientPaint cachedWavePaint;
+    private final Point2D.Double waveCenter = new Point2D.Double(0, 0);
+
+    private Font floatFont(int size) {
+        return floatFontCache.computeIfAbsent(size, s -> new Font("SansSerif", Font.BOLD, s));
+    }
+
+    private BasicStroke strokeOf(float width) {
+        int key = Math.round(width * 4f);
+        return strokeCache.computeIfAbsent(key, k -> new BasicStroke(k / 4f));
+    }
+
     private static class BurstParticle {
         double x, y, vx, vy, size, life, maxLife;
         Color color;
@@ -160,7 +189,7 @@ class ArenaAnimator {
         double minX = onLeft ? 0.0 : 0.46;
         double maxX = onLeft ? 0.54 : 1.0;
         p.x = minX + random.nextDouble() * (maxX - minX);
-        p.color = ThemeColors.toColor(theme.ambientParticle());
+        Color baseColor = ThemeColors.toColor(theme.ambientParticle());
         p.rising = theme.risingParticles();
         if (p.rising) {
             p.y = randomY ? random.nextDouble() : 0.96 + random.nextDouble() * 0.08;
@@ -175,6 +204,8 @@ class ArenaAnimator {
             p.size = 2.5 + random.nextDouble() * 4.0;
             p.alpha = 0.40 + random.nextDouble() * 0.45;
         }
+        p.color = new Color(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(),
+                (int) (p.alpha * 255));
     }
 
     /**
@@ -341,9 +372,9 @@ class ArenaAnimator {
 
     void drawAmbientParticles(Graphics2D g, int w, int h) {
         for (AmbientParticle p : ambientParticles) {
-            int alpha = (int) (p.alpha * 255);
-            g.setColor(new Color(p.color.getRed(), p.color.getGreen(), p.color.getBlue(), alpha));
-            g.fill(new Ellipse2D.Double(p.x * w, p.y * h, p.size, p.size));
+            g.setColor(p.color);
+            scratchEllipse.setFrame(p.x * w, p.y * h, p.size, p.size);
+            g.fill(scratchEllipse);
         }
     }
 
@@ -358,33 +389,52 @@ class ArenaAnimator {
             double startX = activeAnim.isPlayerActor ? w * 0.25 : w * 0.75;
             double endX = activeAnim.isPlayerActor ? w * 0.88 : w * 0.12;
             double wx = startX + (endX - startX) * p;
-            double alpha = Math.sin(p * Math.PI);
-            g.setPaint(new RadialGradientPaint(new Point2D.Double(wx, h * 0.56), (float) (200 * scale),
-                    new float[]{0f, 1f},
-                    new Color[]{new Color(elem.getRed(), elem.getGreen(), elem.getBlue(), (int) (180 * alpha)),
-                            new Color(elem.getRed(), elem.getGreen(), elem.getBlue(), 0)}));
-            g.fill(new Ellipse2D.Double(wx - 200 * scale, h * 0.56 - 140 * scale, 400 * scale, 280 * scale));
+            float alpha = (float) Math.sin(p * Math.PI);
+            float radius = (float) (200 * scale);
+            if (cachedWavePaint == null || cachedWaveFaction != activeAnim.faction
+                    || Math.abs(cachedWaveRadius - radius) > 1f) {
+                cachedWaveFaction = activeAnim.faction;
+                cachedWaveRadius = radius;
+                cachedWavePaint = new RadialGradientPaint(waveCenter, radius,
+                        new float[]{0f, 1f},
+                        new Color[]{new Color(elem.getRed(), elem.getGreen(), elem.getBlue(), 190),
+                                new Color(elem.getRed(), elem.getGreen(), elem.getBlue(), 0)});
+            }
+            Graphics2D eg = (Graphics2D) g.create();
+            eg.setComposite(alphaOf(alpha));
+            eg.translate(wx, h * 0.56);
+            eg.setPaint(cachedWavePaint);
+            scratchEllipse.setFrame(-radius, -140 * scale, radius * 2, 280 * scale);
+            eg.fill(scratchEllipse);
+            eg.dispose();
         } else if (activeAnim.type == ActionType.SHIELD) {
             Point2D.Double pos = ArenaCanvas.getHeroCenter(w, h, activeAnim.isPlayerActor, activeAnim.actorIndex);
             double r = (55 + p * 120) * scale;
-            g.setColor(new Color(120, 232, 255, (int) (220 * (1 - p))));
-            g.setStroke(new BasicStroke((float) (6 * scale)));
-            g.draw(new Ellipse2D.Double(pos.x - r, pos.y - 95 * scale - r, r * 2, r * 2));
+            g.setComposite(alphaOf((float) Math.max(0, 1 - p)));
+            g.setColor(new Color(120, 232, 255, 220));
+            g.setStroke(strokeOf((float) (6 * scale)));
+            scratchEllipse.setFrame(pos.x - r, pos.y - 95 * scale - r, r * 2, r * 2);
+            g.draw(scratchEllipse);
+            g.setComposite(AlphaComposite.SrcOver);
         } else if (activeAnim.type == ActionType.SHARP_WEAPON) {
             Point2D.Double pos = ArenaCanvas.getHeroCenter(w, h, activeAnim.isPlayerActor, activeAnim.actorIndex);
             double r = (45 + p * 110) * scale;
-            g.setColor(new Color(255, 224, 102, (int) (220 * (1 - p))));
-            g.setStroke(new BasicStroke((float) (5 * scale)));
-            g.draw(new Ellipse2D.Double(pos.x - r, pos.y - 95 * scale - r, r * 2, r * 2));
+            g.setComposite(alphaOf((float) Math.max(0, 1 - p)));
+            g.setColor(new Color(255, 224, 102, 220));
+            g.setStroke(strokeOf((float) (5 * scale)));
+            scratchEllipse.setFrame(pos.x - r, pos.y - 95 * scale - r, r * 2, r * 2);
+            g.draw(scratchEllipse);
+            g.setComposite(AlphaComposite.SrcOver);
         }
     }
 
     void drawBurstParticles(Graphics2D g) {
         for (BurstParticle p : burstParticles) {
             float alpha = Math.max(0f, (float) (1.0 - p.life / p.maxLife));
-            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+            g.setComposite(alphaOf(alpha));
             g.setColor(p.color);
-            g.fill(new Ellipse2D.Double(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size));
+            scratchEllipse.setFrame(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+            g.fill(scratchEllipse);
         }
         g.setComposite(AlphaComposite.SrcOver);
     }
@@ -392,8 +442,8 @@ class ArenaAnimator {
     void drawFloatingTexts(Graphics2D g) {
         for (FloatingText ft : floatingTexts) {
             float alpha = Math.max(0f, (float) (1.0 - ft.life / ft.maxLife));
-            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-            g.setFont(new Font("SansSerif", Font.BOLD, ft.fontSize));
+            g.setComposite(alphaOf(alpha));
+            g.setFont(floatFont(ft.fontSize));
             FontMetrics fm = g.getFontMetrics();
             int x = (int) (ft.x - fm.stringWidth(ft.text) / 2.0);
             int y = (int) ft.y;

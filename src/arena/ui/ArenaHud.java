@@ -30,6 +30,38 @@ class ArenaHud {
     private RoundRectangle2D restartCornerBtn = new RoundRectangle2D.Double();
     private final RoundRectangle2D[] cardHitboxes = new RoundRectangle2D[4];
 
+    private double cachedScale = -1;
+    private Font restartFont;
+    private Font bannerFont;
+    private Font eventFont;
+    private Font cardTitleFont;
+    private Font cardDescFont;
+    private Font cardStampFont;
+    private Font badgeFont;
+    private BasicStroke bannerStroke;
+    private BasicStroke cardHoverStroke;
+    private BasicStroke cardNormalStroke;
+    private static final BasicStroke THIN_STROKE = new BasicStroke(1.6f);
+    private static final BasicStroke BADGE_STROKE = new BasicStroke(1.8f);
+    private static final AlphaComposite DISABLED_ALPHA = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f);
+
+    private void ensureFonts(double scale) {
+        if (Math.abs(scale - cachedScale) < 0.005) {
+            return;
+        }
+        cachedScale = scale;
+        restartFont = new Font("SansSerif", Font.BOLD, Math.max(12, (int) (13 * scale)));
+        bannerFont = new Font("SansSerif", Font.BOLD, Math.max(18, (int) (26 * scale)));
+        eventFont = new Font("SansSerif", Font.BOLD, Math.max(13, (int) (16 * scale)));
+        cardTitleFont = new Font("SansSerif", Font.BOLD, Math.max(14, (int) (18 * scale)));
+        cardDescFont = new Font("SansSerif", Font.PLAIN, Math.max(11, (int) (12.5 * scale)));
+        cardStampFont = new Font("SansSerif", Font.BOLD, Math.max(10, (int) (11 * scale)));
+        badgeFont = new Font("SansSerif", Font.BOLD, Math.max(12, (int) (15 * scale)));
+        bannerStroke = new BasicStroke((float) (3.0 * scale));
+        cardHoverStroke = new BasicStroke((float) (3.5 * scale));
+        cardNormalStroke = new BasicStroke((float) (2.2 * scale));
+    }
+
     RoundRectangle2D getRestartCornerBtn() {
         return restartCornerBtn;
     }
@@ -39,6 +71,7 @@ class ArenaHud {
     }
 
     void drawRestartCornerButton(Graphics2D g, int w, double scale, boolean hovered) {
+        ensureFonts(scale);
         double margin = Math.max(16, 24 * scale);
         double bw = Math.max(94, 116 * scale);
         double bh = Math.max(34, 38 * scale);
@@ -49,10 +82,10 @@ class ArenaHud {
         g.setColor(hovered ? new Color(56, 68, 92, 235) : new Color(20, 26, 38, 195));
         g.fill(restartCornerBtn);
         g.setColor(new Color(255, 255, 255, 140));
-        g.setStroke(new BasicStroke(1.6f));
+        g.setStroke(THIN_STROKE);
         g.draw(restartCornerBtn);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(12, (int) (13 * scale))));
+        g.setFont(restartFont);
         FontMetrics fm = g.getFontMetrics();
         String label = "Restart";
         g.setColor(Color.WHITE);
@@ -64,6 +97,7 @@ class ArenaHud {
     void drawBannerAndEvent(Graphics2D g, int w, double scale, InputPhase inputPhase,
                             BattleEngine engine, Faction playerFaction,
                             String lastEventMessage, double lastEventTimer) {
+        ensureFonts(scale);
         String bannerText;
         Color accent;
         switch (inputPhase) {
@@ -104,10 +138,10 @@ class ArenaHud {
         g.setColor(new Color(14, 18, 28, 215));
         g.fill(new RoundRectangle2D.Double(bx, by, bannerW, bannerH, 28 * scale, 28 * scale));
         g.setColor(accent);
-        g.setStroke(new BasicStroke((float) (3.0 * scale)));
+        g.setStroke(bannerStroke);
         g.draw(new RoundRectangle2D.Double(bx, by, bannerW, bannerH, 28 * scale, 28 * scale));
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(18, (int) (26 * scale))));
+        g.setFont(bannerFont);
         FontMetrics fm = g.getFontMetrics();
         int tx = (int) (w / 2.0 - fm.stringWidth(bannerText) / 2.0);
         int ty = (int) (by + (bannerH + fm.getAscent() - fm.getDescent()) / 2.0);
@@ -117,7 +151,7 @@ class ArenaHud {
         if (!lastEventMessage.isEmpty() && lastEventTimer > 0) {
             float alpha = (float) Math.min(1.0, lastEventTimer * 0.9);
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-            g.setFont(new Font("SansSerif", Font.BOLD, Math.max(13, (int) (16 * scale))));
+            g.setFont(eventFont);
             FontMetrics efm = g.getFontMetrics();
             double mw = efm.stringWidth(lastEventMessage) + 34 * scale;
             double mh = 34 * scale;
@@ -135,6 +169,7 @@ class ArenaHud {
 
     void drawActionCards(Graphics2D g, int w, int h, double scale, BattleEngine engine,
                          int selectedHeroIndex, int hoveredCardIndex, double time) {
+        ensureFonts(scale);
         Hero hero = engine.getPlayerTeam().getMember(selectedHeroIndex);
         FactionTheme theme = ThemeColors.themeOf(hero.getFaction());
 
@@ -172,21 +207,21 @@ class ArenaHud {
                     ? (hovered ? new Color(255, 224, 118) : ThemeColors.toColor(theme.cardBorder()))
                     : new Color(84, 90, 104);
             g.setColor(border);
-            g.setStroke(new BasicStroke((float) ((hovered ? 3.5 : 2.2) * scale)));
+            g.setStroke(hovered ? cardHoverStroke : cardNormalStroke);
             g.draw(cardHitboxes[i]);
 
             if (!allowed) {
-                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
+                g.setComposite(DISABLED_ALPHA);
             }
             HeroRenderer.drawActionIcon(g, CARD_TYPES[i], hero.getFaction(),
                     cx + 42 * scale, cy + cardH / 2, 26 * scale, time);
 
             g.setColor(allowed ? Color.WHITE : new Color(150, 156, 168));
-            g.setFont(new Font("SansSerif", Font.BOLD, Math.max(14, (int) (18 * scale))));
+            g.setFont(cardTitleFont);
             g.drawString(CARD_TITLES[i], (int) (cx + 76 * scale), (int) (cy + 48 * scale));
 
             g.setColor(allowed ? new Color(210, 220, 236) : new Color(130, 136, 148));
-            g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(11, (int) (12.5 * scale))));
+            g.setFont(cardDescFont);
             g.drawString(descriptions[i], (int) (cx + 76 * scale), (int) (cy + 74 * scale));
 
             g.setComposite(AlphaComposite.SrcOver);
@@ -195,7 +230,7 @@ class ArenaHud {
                 String stamp = (CARD_TYPES[i] == ActionType.TEAM_ATTACK)
                         ? ("READY IN " + stormCd + " TURN" + (stormCd == 1 ? "" : "S"))
                         : "EQUIPPED";
-                g.setFont(new Font("SansSerif", Font.BOLD, Math.max(10, (int) (11 * scale))));
+                g.setFont(cardStampFont);
                 g.setColor(new Color(255, 200, 112, 240));
                 g.drawString(stamp, (int) (cx + 76 * scale), (int) (cy + 95 * scale));
 
@@ -206,9 +241,9 @@ class ArenaHud {
                     g.setColor(new Color(214, 118, 42));
                     g.fill(new Ellipse2D.Double(bcx - br, bcy - br, br * 2, br * 2));
                     g.setColor(Color.WHITE);
-                    g.setStroke(new BasicStroke(1.8f));
+                    g.setStroke(BADGE_STROKE);
                     g.draw(new Ellipse2D.Double(bcx - br, bcy - br, br * 2, br * 2));
-                    g.setFont(new Font("SansSerif", Font.BOLD, Math.max(12, (int) (15 * scale))));
+                    g.setFont(badgeFont);
                     FontMetrics bfm = g.getFontMetrics();
                     String num = String.valueOf(stormCd);
                     g.drawString(num,

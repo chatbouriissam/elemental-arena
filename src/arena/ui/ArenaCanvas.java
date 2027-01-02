@@ -25,6 +25,7 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -32,6 +33,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Random;
 
@@ -59,6 +61,17 @@ public class ArenaCanvas extends JPanel {
     private double enemyDelayTimer = 0;
     private long lastTickNanos = System.nanoTime();
     private final Timer loopTimer;
+
+    private transient BufferedImage bgCache;
+    private int bgCacheW = -1;
+    private int bgCacheH = -1;
+    private Faction bgCacheFaction;
+    private final transient RoundRectangle2D.Double[] playerHitboxScratch = {
+            new RoundRectangle2D.Double(), new RoundRectangle2D.Double()
+    };
+    private final transient RoundRectangle2D.Double[] enemyHitboxScratch = {
+            new RoundRectangle2D.Double(), new RoundRectangle2D.Double()
+    };
 
     public ArenaCanvas() {
         setBackground(new Color(14, 18, 28));
@@ -184,6 +197,7 @@ public class ArenaCanvas extends JPanel {
         }
 
         repaint();
+        Toolkit.getDefaultToolkit().sync();
     }
 
     private void advanceTurnStateMachine(double dt) {
@@ -332,8 +346,10 @@ public class ArenaCanvas extends JPanel {
             worldG.translate(animator.getShakeOffset(), animator.getShakeOffset());
         }
 
-        drawBackground(worldG, w, h);
-        drawGround(worldG, w, h);
+        ensureBgCache(w, h);
+        if (bgCache != null) {
+            worldG.drawImage(bgCache, 0, 0, null);
+        }
         animator.drawAmbientParticles(worldG, w, h);
         if (screenMode != ScreenMode.START) {
             drawHeroes(worldG, w, h, scale);
@@ -362,6 +378,22 @@ public class ArenaCanvas extends JPanel {
         }
 
         hudG.dispose();
+    }
+
+    private void ensureBgCache(int w, int h) {
+        if (bgCache != null && bgCacheW == w && bgCacheH == h && bgCacheFaction == playerFaction) {
+            return;
+        }
+        bgCacheW = w;
+        bgCacheH = h;
+        bgCacheFaction = playerFaction;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        drawBackground(g, w, h);
+        drawGround(g, w, h);
+        g.dispose();
+        bgCache = img;
     }
 
     private void drawBackground(Graphics2D g, int w, int h) {
@@ -470,8 +502,8 @@ public class ArenaCanvas extends JPanel {
                 animator.getHitFlash(isPlayerSide, index),
                 animator.getDeathFade(isPlayerSide, index));
 
-        RoundRectangle2D box = new RoundRectangle2D.Double(
-                base.x - 86 * scale, base.y - 315 * scale, 172 * scale, 335 * scale, 24, 24);
+        RoundRectangle2D.Double box = isPlayerSide ? playerHitboxScratch[index] : enemyHitboxScratch[index];
+        box.setRoundRect(base.x - 86 * scale, base.y - 315 * scale, 172 * scale, 335 * scale, 24, 24);
         input.setHeroHitbox(isPlayerSide, index, box);
 
         double hudTop = (hero.isAlive() ? drawY - 305 * scale : drawY - 120 * scale);

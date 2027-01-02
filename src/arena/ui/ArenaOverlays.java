@@ -22,6 +22,37 @@ class ArenaOverlays {
     private RoundRectangle2D playAgainBtn = new RoundRectangle2D.Double();
     private RoundRectangle2D switchFactionBtn = new RoundRectangle2D.Double();
 
+    private double cachedScale = -1;
+    private Font titleFont;
+    private Font subtitleFont;
+    private Font labelFont;
+    private Font diffBtnFont;
+    private Font gameOverTitleFont;
+    private Font gameOverSubFont;
+    private Font bigBtnFont;
+    private BasicStroke selectedStroke;
+    private BasicStroke normalStroke;
+    private BasicStroke hoverBtnStroke;
+    private BasicStroke defaultBtnStroke;
+
+    private void ensureFonts(double scale) {
+        if (Math.abs(scale - cachedScale) < 0.005) {
+            return;
+        }
+        cachedScale = scale;
+        titleFont = new Font("SansSerif", Font.BOLD, Math.max(36, (int) (62 * scale)));
+        subtitleFont = new Font("SansSerif", Font.PLAIN, Math.max(15, (int) (21 * scale)));
+        labelFont = new Font("SansSerif", Font.BOLD, Math.max(12, (int) (14 * scale)));
+        diffBtnFont = new Font("SansSerif", Font.BOLD, Math.max(14, (int) (17 * scale)));
+        gameOverTitleFont = new Font("SansSerif", Font.BOLD, Math.max(44, (int) (78 * scale)));
+        gameOverSubFont = new Font("SansSerif", Font.PLAIN, Math.max(16, (int) (22 * scale)));
+        bigBtnFont = new Font("SansSerif", Font.BOLD, Math.max(16, (int) (22 * scale)));
+        selectedStroke = new BasicStroke((float) (3.0 * scale));
+        normalStroke = new BasicStroke((float) (1.8 * scale));
+        hoverBtnStroke = new BasicStroke((float) (3.5 * scale));
+        defaultBtnStroke = new BasicStroke((float) (2.2 * scale));
+    }
+
     RoundRectangle2D getStartIceBtn() {
         return startIceBtn;
     }
@@ -47,10 +78,11 @@ class ArenaOverlays {
     }
 
     void drawStartOverlay(Graphics2D g, int w, int h, double scale, int hoveredButtonId, String difficultyName) {
+        ensureFonts(scale);
         g.setColor(new Color(10, 14, 24, 165));
         g.fillRect(0, 0, w, h);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(36, (int) (62 * scale))));
+        g.setFont(titleFont);
         FontMetrics tfm = g.getFontMetrics();
         String title = "ELEMENTAL ARENA";
         int tx = (int) (w / 2.0 - tfm.stringWidth(title) / 2.0);
@@ -65,7 +97,7 @@ class ArenaOverlays {
                 "Fire burns enemies over 2 turns. Ice freezes them for 1 turn.",
                 "Defeat both enemy heroes to win the arena."
         };
-        g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(15, (int) (21 * scale))));
+        g.setFont(subtitleFont);
         FontMetrics lfm = g.getFontMetrics();
         g.setColor(new Color(236, 242, 250));
         for (int i = 0; i < lines.length; i++) {
@@ -82,7 +114,7 @@ class ArenaOverlays {
         easyBtn = new RoundRectangle2D.Double(w / 2.0 - diffW - diffGap / 2, diffY, diffW, diffH, 16 * scale, 16 * scale);
         hardBtn = new RoundRectangle2D.Double(w / 2.0 + diffGap / 2, diffY, diffW, diffH, 16 * scale, 16 * scale);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(12, (int) (14 * scale))));
+        g.setFont(labelFont);
         FontMetrics dfm = g.getFontMetrics();
         String diffLabel = "Difficulty";
         g.setColor(new Color(200, 212, 230));
@@ -122,10 +154,10 @@ class ArenaOverlays {
         g.setColor(bg);
         g.fill(rect);
         g.setColor(border);
-        g.setStroke(new BasicStroke((float) ((selected ? 3.0 : 1.8) * scale)));
+        g.setStroke(selected ? selectedStroke : normalStroke);
         g.draw(rect);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(14, (int) (17 * scale))));
+        g.setFont(diffBtnFont);
         FontMetrics fm = g.getFontMetrics();
         g.setColor(selected ? new Color(255, 240, 180) : new Color(220, 228, 240));
         g.drawString(label,
@@ -135,6 +167,7 @@ class ArenaOverlays {
 
     void drawGameOverOverlay(Graphics2D g, int w, int h, double scale, BattleEngine engine,
                              Faction playerFaction, int hoveredButtonId) {
+        ensureFonts(scale);
         g.setColor(new Color(8, 12, 22, 206));
         g.fillRect(0, 0, w, h);
 
@@ -142,7 +175,7 @@ class ArenaOverlays {
         String title = playerWon ? "VICTORY" : "DEFEAT";
         Color titleColor = playerWon ? new Color(255, 220, 96) : new Color(242, 96, 92);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(44, (int) (78 * scale))));
+        g.setFont(gameOverTitleFont);
         FontMetrics tfm = g.getFontMetrics();
         int tx = (int) (w / 2.0 - tfm.stringWidth(title) / 2.0);
         int ty = (int) (h * 0.36);
@@ -154,7 +187,7 @@ class ArenaOverlays {
         String subtitle = playerWon
                 ? "Your " + playerFaction.getDisplayName() + " heroes conquered the arena in " + engine.getTurnNumber() + " turns!"
                 : "Your team fell after " + engine.getTurnNumber() + " turns. Ready for a rematch?";
-        g.setFont(new Font("SansSerif", Font.PLAIN, Math.max(16, (int) (22 * scale))));
+        g.setFont(gameOverSubFont);
         FontMetrics sfm = g.getFontMetrics();
         g.setColor(new Color(235, 240, 250));
         g.drawString(subtitle, (int) (w / 2.0 - sfm.stringWidth(subtitle) / 2.0), (int) (h * 0.45));
@@ -184,10 +217,10 @@ class ArenaOverlays {
         g.setColor(hovered ? bg.brighter() : bg);
         g.fill(r);
         g.setColor(hovered ? Color.WHITE : border);
-        g.setStroke(new BasicStroke((float) ((hovered ? 3.5 : 2.2) * scale)));
+        g.setStroke(hovered ? hoverBtnStroke : defaultBtnStroke);
         g.draw(r);
 
-        g.setFont(new Font("SansSerif", Font.BOLD, Math.max(16, (int) (22 * scale))));
+        g.setFont(bigBtnFont);
         FontMetrics fm = g.getFontMetrics();
         g.setColor(Color.WHITE);
         g.drawString(label,

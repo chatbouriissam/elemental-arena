@@ -83,6 +83,59 @@ public final class HeroRenderer {
             "ice", HeroRenderer::drawSnowflakeIcon
     );
 
+    // Reusable buffers, gradients, fonts, and strokes to avoid per-frame allocations.
+    private static java.awt.image.BufferedImage hitFlashSprite;
+    private static final java.util.Map<String, GradientPaint> GRADIENT_CACHE = new java.util.HashMap<>();
+    private static final RadialGradientPaint ORB_GLOW_FIRE = new RadialGradientPaint(
+            new Point2D.Double(0, 0), 18f, new float[]{0f, 1f},
+            new Color[]{new Color(255, 142, 48), new Color(255, 142, 48, 0)});
+    private static final RadialGradientPaint ORB_GLOW_ICE = new RadialGradientPaint(
+            new Point2D.Double(0, 0), 18f, new float[]{0f, 1f},
+            new Color[]{new Color(110, 220, 255), new Color(110, 220, 255, 0)});
+    private static final RadialGradientPaint SWORD_GLOW_NORMAL = new RadialGradientPaint(
+            new Point2D.Double(0, -58), 26f, new float[]{0f, 1f},
+            new Color[]{new Color(255, 148, 70, 110), new Color(255, 110, 30, 0)});
+    private static final RadialGradientPaint SWORD_GLOW_SHARP = new RadialGradientPaint(
+            new Point2D.Double(0, -58), 46f, new float[]{0f, 1f},
+            new Color[]{new Color(255, 240, 70, 190), new Color(255, 110, 30, 0)});
+    private static final RadialGradientPaint AXE_GLOW_SHARP = new RadialGradientPaint(
+            new Point2D.Double(14, -76), 44f, new float[]{0f, 1f},
+            new Color[]{new Color(220, 250, 255, 200), new Color(110, 210, 255, 0)});
+    private static final RadialGradientPaint PYRE_GLOW_NORMAL = new RadialGradientPaint(
+            new Point2D.Double(0, -108), 24f, new float[]{0f, 1f},
+            new Color[]{new Color(255, 240, 140, 230), new Color(255, 92, 24, 0)});
+    private static final RadialGradientPaint PYRE_GLOW_SHARP = new RadialGradientPaint(
+            new Point2D.Double(0, -108), 36f, new float[]{0f, 1f},
+            new Color[]{new Color(255, 240, 140, 230), new Color(255, 92, 24, 0)});
+    private static final RadialGradientPaint GLACIER_GLOW_NORMAL = new RadialGradientPaint(
+            new Point2D.Double(0, -96), 24f, new float[]{0f, 1f},
+            new Color[]{new Color(210, 250, 255, 230), new Color(72, 186, 255, 0)});
+    private static final RadialGradientPaint GLACIER_GLOW_SHARP = new RadialGradientPaint(
+            new Point2D.Double(0, -96), 36f, new float[]{0f, 1f},
+            new Color[]{new Color(210, 250, 255, 230), new Color(72, 186, 255, 0)});
+    private static final java.util.Map<Integer, Font> NAME_FONT_CACHE = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Font> HP_FONT_CACHE = new java.util.HashMap<>();
+    private static final BasicStroke STROKE_1_5 = new BasicStroke(1.5f);
+    private static final BasicStroke STROKE_1_8 = new BasicStroke(1.8f);
+    private static final BasicStroke STROKE_2_0 = new BasicStroke(2.0f);
+    private static final BasicStroke STROKE_2_5 = new BasicStroke(2.5f);
+    private static final BasicStroke STROKE_2_8 = new BasicStroke(2.8f);
+    private static final BasicStroke STROKE_3_0 = new BasicStroke(3.0f);
+    private static final BasicStroke STROKE_4_5_ROUND = new BasicStroke(4.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final BasicStroke STROKE_2_5_ROUND = new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+
+    private static java.awt.image.BufferedImage ensureHitFlashBuffer(int w, int h) {
+        if (hitFlashSprite == null || hitFlashSprite.getWidth() < w || hitFlashSprite.getHeight() < h) {
+            hitFlashSprite = new java.awt.image.BufferedImage(
+                    Math.max(1, w), Math.max(1, h), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        }
+        return hitFlashSprite;
+    }
+
+    private static GradientPaint cachedGrad(String key, float x1, float y1, Color c1, float x2, float y2, Color c2) {
+        return GRADIENT_CACHE.computeIfAbsent(key, k -> new GradientPaint(x1, y1, c1, x2, y2, c2));
+    }
+
     private HeroRenderer() {
     }
 
@@ -135,14 +188,16 @@ public final class HeroRenderer {
         double bob = alive ? Math.sin(time * 2.8 + (role == FighterRole.MAGE ? 1.7 : 0.0)) * 4.5 * scale : 0;
 
         if (hitFlash > 0.01f && alive) {
-            // Render the hero onto a transparent sprite buffer so SRC_ATOP flashes ONLY the hero silhouette.
+            // Reuse a transparent sprite buffer so SRC_ATOP flashes ONLY the hero silhouette.
             int padW = (int) Math.ceil(300 * scale);
             int padH = (int) Math.ceil(280 * scale);
             int anchorX = (int) Math.round(padW * 0.5);
             int anchorY = (int) Math.round(padH * 0.88);
-            java.awt.image.BufferedImage sprite = new java.awt.image.BufferedImage(
-                    Math.max(1, padW), Math.max(1, padH), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.image.BufferedImage sprite = ensureHitFlashBuffer(padW, padH);
             Graphics2D sg = sprite.createGraphics();
+            sg.setComposite(java.awt.AlphaComposite.Clear);
+            sg.fillRect(0, 0, padW, padH);
+            sg.setComposite(java.awt.AlphaComposite.SrcOver);
             sg.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
             sg.translate(anchorX, anchorY);
             if (!facingRight) {
@@ -162,7 +217,9 @@ public final class HeroRenderer {
             sg.setColor(Color.WHITE);
             sg.fillRect(-140, -250, 290, 270);
             sg.dispose();
-            g.drawImage(sprite, (int) Math.round(cx - anchorX), (int) Math.round(footY + bob - anchorY), null);
+            int dx = (int) Math.round(cx - anchorX);
+            int dy = (int) Math.round(footY + bob - anchorY);
+            g.drawImage(sprite, dx, dy, dx + padW, dy + padH, 0, 0, padW, padH, null);
         } else {
             Graphics2D hg = (Graphics2D) g.create();
             hg.translate(cx, footY + bob);
@@ -236,10 +293,10 @@ public final class HeroRenderer {
         torso.lineTo(24, -56);
         torso.lineTo(-24, -56);
         torso.closePath();
-        g.setPaint(new GradientPaint(-34, -140, primary.brighter(), 34, -56, dark));
+        g.setPaint(cachedGrad("w_torso_" + themeKey, -34, -140, primary.brighter(), 34, -56, dark));
         g.fill(torso);
         g.setColor(trim);
-        g.setStroke(new BasicStroke(3f));
+        g.setStroke(STROKE_3_0);
         g.draw(torso);
 
         // Belt emblem.
@@ -253,11 +310,11 @@ public final class HeroRenderer {
         g.fill(new Polygon(new int[]{0, 13, 0, -13}, new int[]{-126, -104, -84, -104}, 4));
 
         // Broad pauldrons (shoulders).
-        g.setPaint(new GradientPaint(-52, -150, primary.brighter(), -12, -116, dark));
+        g.setPaint(cachedGrad("w_pauldron_" + themeKey, -52, -150, primary.brighter(), -12, -116, dark));
         g.fill(new Ellipse2D.Double(-52, -152, 38, 34));
         g.fill(new Ellipse2D.Double(14, -152, 38, 34));
         g.setColor(trim);
-        g.setStroke(new BasicStroke(2.5f));
+        g.setStroke(STROKE_2_5);
         g.draw(new Ellipse2D.Double(-52, -152, 38, 34));
         g.draw(new Ellipse2D.Double(14, -152, 38, 34));
 
@@ -272,10 +329,10 @@ public final class HeroRenderer {
                 .paint(g, 38, -86, sharpened, time);
 
         // Helmet & visor.
-        g.setPaint(new GradientPaint(-24, -198, primary.brighter(), 24, -142, dark));
+        g.setPaint(cachedGrad("w_helm_" + themeKey, -24, -198, primary.brighter(), 24, -142, dark));
         g.fill(new RoundRectangle2D.Double(-24, -196, 48, 52, 20, 20));
         g.setColor(trim);
-        g.setStroke(new BasicStroke(3f));
+        g.setStroke(STROKE_3_0);
         g.draw(new RoundRectangle2D.Double(-24, -196, 48, 52, 20, 20));
 
         // Helmet crest / horns selected via theme key lookup.
@@ -319,10 +376,10 @@ public final class HeroRenderer {
         robe.quadTo(0, 6, -48 + robeWave, -8);
         robe.quadTo(-38, -74, -24, -142);
         robe.closePath();
-        g.setPaint(new GradientPaint(-30, -142, primary, 30, 0, dark));
+        g.setPaint(cachedGrad("m_robe_" + themeKey, -30, -142, primary, 30, 0, dark));
         g.fill(robe);
         g.setColor(trim);
-        g.setStroke(new BasicStroke(2.8f));
+        g.setStroke(STROKE_2_8);
         g.draw(robe);
 
         // Inner sash panel.
@@ -360,10 +417,10 @@ public final class HeroRenderer {
         hood.quadTo(-34, -184, -10, -214);
         hood.quadTo(22, -196, 26, -142);
         hood.closePath();
-        g.setPaint(new GradientPaint(-26, -206, primary.brighter(), 26, -142, dark));
+        g.setPaint(cachedGrad("m_hood_" + themeKey, -26, -206, primary.brighter(), 26, -142, dark));
         g.fill(hood);
         g.setColor(trim);
-        g.setStroke(new BasicStroke(2.8f));
+        g.setStroke(STROKE_2_8);
         g.draw(hood);
 
         // Shadowed face inside hood + bright elemental eyes.
@@ -373,13 +430,14 @@ public final class HeroRenderer {
         g.fill(new Ellipse2D.Double(8, -169, 9, 6));
         g.fill(new Ellipse2D.Double(-3, -169, 8, 6));
 
-        // Floating elemental orb near the back shoulder.
+        // Floating elemental orb near the back shoulder (reuses cached RadialGradientPaint).
         double orbY = -168 + Math.sin(time * 4.2) * 6;
-        g.setPaint(new RadialGradientPaint(new Point2D.Double(-40, orbY), 18f,
-                new float[]{0f, 1f}, new Color[]{glow, new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 0)}));
-        g.fill(new Ellipse2D.Double(-58, orbY - 18, 36, 36));
+        g.translate(-40, orbY);
+        g.setPaint("fire".equals(themeKey) ? ORB_GLOW_FIRE : ORB_GLOW_ICE);
+        g.fill(new Ellipse2D.Double(-18, -18, 36, 36));
         g.setColor(Color.WHITE);
-        g.fill(new Ellipse2D.Double(-45, orbY - 5, 10, 10));
+        g.fill(new Ellipse2D.Double(-5, -5, 10, 10));
+        g.translate(40, -orbY);
     }
 
     private static void drawFlameSword(Graphics2D g, double hx, double hy, boolean sharpened, double time) {
@@ -393,12 +451,9 @@ public final class HeroRenderer {
         wg.setColor(new Color(255, 200, 74));
         wg.fill(new RoundRectangle2D.Double(-18, -6, 36, 9, 4, 4));
 
-        // Blade glow (extra intense if Sharp Weapon equipped).
+        // Blade glow (reuses cached RadialGradientPaint).
         double glowR = sharpened ? 46 : 26;
-        wg.setPaint(new RadialGradientPaint(new Point2D.Double(0, -58), (float) glowR,
-                new float[]{0f, 1f},
-                new Color[]{new Color(255, sharpened ? 240 : 148, 70, sharpened ? 190 : 110),
-                        new Color(255, 110, 30, 0)}));
+        wg.setPaint(sharpened ? SWORD_GLOW_SHARP : SWORD_GLOW_NORMAL);
         wg.fill(new Ellipse2D.Double(-glowR, -58 - glowR, glowR * 2, glowR * 2));
 
         // Blade body.
@@ -409,11 +464,11 @@ public final class HeroRenderer {
         blade.lineTo(10, -76);
         blade.lineTo(7, -6);
         blade.closePath();
-        wg.setPaint(new GradientPaint(0, -6, new Color(235, 92, 32), 0, -106,
+        wg.setPaint(cachedGrad(sharpened ? "blade_sharp" : "blade_norm", 0, -6, new Color(235, 92, 32), 0, -106,
                 sharpened ? new Color(255, 252, 200) : new Color(255, 214, 96)));
         wg.fill(blade);
         wg.setColor(sharpened ? Color.WHITE : new Color(255, 232, 160));
-        wg.setStroke(new BasicStroke(sharpened ? 3f : 1.8f));
+        wg.setStroke(sharpened ? STROKE_3_0 : STROKE_1_8);
         wg.draw(blade);
 
         if (sharpened) {
@@ -436,9 +491,7 @@ public final class HeroRenderer {
 
         // Sharp glow.
         if (sharpened) {
-            wg.setPaint(new RadialGradientPaint(new Point2D.Double(14, -76), 44f,
-                    new float[]{0f, 1f},
-                    new Color[]{new Color(220, 250, 255, 200), new Color(110, 210, 255, 0)}));
+            wg.setPaint(AXE_GLOW_SHARP);
             wg.fill(new Ellipse2D.Double(-30, -120, 88, 88));
         }
 
@@ -450,10 +503,10 @@ public final class HeroRenderer {
         axe.quadTo(-26, -48, -28, -76);
         axe.quadTo(-26, -100, 0, -86);
         axe.closePath();
-        wg.setPaint(new GradientPaint(-24, -100, new Color(108, 198, 255), 38, -50, new Color(220, 248, 255)));
+        wg.setPaint(cachedGrad("axe_head", -24, -100, new Color(108, 198, 255), 38, -50, new Color(220, 248, 255)));
         wg.fill(axe);
         wg.setColor(sharpened ? Color.WHITE : new Color(190, 238, 255));
-        wg.setStroke(new BasicStroke(sharpened ? 3f : 2f));
+        wg.setStroke(sharpened ? STROKE_3_0 : STROKE_2_0);
         wg.draw(axe);
 
         if (sharpened) {
@@ -472,10 +525,8 @@ public final class HeroRenderer {
         wg.setColor(new Color(255, 194, 78));
         wg.fill(new Arc2D.Double(-18, -118, 36, 36, 170, 200, Arc2D.OPEN));
 
-        double r = (sharpened ? 36 : 24) + Math.sin(time * 8) * 3;
-        wg.setPaint(new RadialGradientPaint(new Point2D.Double(0, -108), (float) r,
-                new float[]{0f, 1f},
-                new Color[]{new Color(255, 240, 140, 230), new Color(255, 92, 24, 0)}));
+        double r = sharpened ? 36 : 24;
+        wg.setPaint(sharpened ? PYRE_GLOW_SHARP : PYRE_GLOW_NORMAL);
         wg.fill(new Ellipse2D.Double(-r, -108 - r, r * 2, r * 2));
 
         drawFlameIcon(wg, 0, -108, sharpened ? 16 : 12, time);
@@ -493,17 +544,15 @@ public final class HeroRenderer {
         wg.setColor(new Color(140, 196, 236));
         wg.fill(new RoundRectangle2D.Double(-3.5, -78, 7, 178, 4, 4));
 
-        double r = (sharpened ? 36 : 24) + Math.sin(time * 6) * 2.5;
-        wg.setPaint(new RadialGradientPaint(new Point2D.Double(0, -96), (float) r,
-                new float[]{0f, 1f},
-                new Color[]{new Color(210, 250, 255, 230), new Color(72, 186, 255, 0)}));
+        double r = sharpened ? 36 : 24;
+        wg.setPaint(sharpened ? GLACIER_GLOW_SHARP : GLACIER_GLOW_NORMAL);
         wg.fill(new Ellipse2D.Double(-r, -96 - r, r * 2, r * 2));
 
         // Floating crystal diamond.
         wg.setColor(new Color(196, 244, 255));
         wg.fill(new Polygon(new int[]{0, 12, 0, -12}, new int[]{-114, -96, -78, -96}, 4));
         wg.setColor(Color.WHITE);
-        wg.setStroke(new BasicStroke(sharpened ? 2.5f : 1.5f));
+        wg.setStroke(sharpened ? STROKE_2_5 : STROKE_1_5);
         wg.draw(new Polygon(new int[]{0, 12, 0, -12}, new int[]{-114, -96, -78, -96}, 4));
         if (sharpened) {
             drawSharpSparkle(wg, 0, -118, time);
@@ -514,7 +563,7 @@ public final class HeroRenderer {
     private static void drawSharpSparkle(Graphics2D g, double x, double y, double time) {
         double s = 10 + Math.sin(time * 9) * 3;
         g.setColor(new Color(255, 252, 196));
-        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setStroke(STROKE_2_5_ROUND);
         g.drawLine((int) (x - s), (int) y, (int) (x + s), (int) y);
         g.drawLine((int) x, (int) (y - s), (int) x, (int) (y + s));
     }
@@ -524,10 +573,10 @@ public final class HeroRenderer {
         g.setColor(new Color(88, 224, 255, (int) (72 * pulse)));
         g.fill(new Arc2D.Double(14, -184, 72, 162, -75, 150, Arc2D.OPEN));
         g.setColor(new Color(180, 246, 255, (int) (220 * pulse)));
-        g.setStroke(new BasicStroke(4.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setStroke(STROKE_4_5_ROUND);
         g.draw(new Arc2D.Double(14, -184, 72, 162, -75, 150, Arc2D.OPEN));
         g.setColor(new Color(255, 255, 255, 160));
-        g.setStroke(new BasicStroke(2f));
+        g.setStroke(STROKE_2_0);
         g.draw(new Arc2D.Double(22, -166, 56, 126, -50, 90, Arc2D.OPEN));
     }
 
@@ -600,7 +649,8 @@ public final class HeroRenderer {
         double barY = topY + 22 * scale;
 
         // Name label with soft dark shadow for high contrast against any sky.
-        Font nameFont = new Font("SansSerif", Font.BOLD, Math.max(12, (int) (16 * scale)));
+        Font nameFont = NAME_FONT_CACHE.computeIfAbsent(Math.max(12, (int) (16 * scale)),
+                s -> new Font("SansSerif", Font.BOLD, s));
         g.setFont(nameFont);
         FontMetrics fm = g.getFontMetrics();
         String name = hero.getName();
@@ -639,7 +689,8 @@ public final class HeroRenderer {
         g.draw(new RoundRectangle2D.Double(barX - 1, barY - 1, barW + 2, barH + 2, 10 * scale, 10 * scale));
 
         // Crisp numeric HP inside bar.
-        Font hpFont = new Font("SansSerif", Font.BOLD, Math.max(10, (int) (11 * scale)));
+        Font hpFont = HP_FONT_CACHE.computeIfAbsent(Math.max(10, (int) (11 * scale)),
+                s -> new Font("SansSerif", Font.BOLD, s));
         g.setFont(hpFont);
         FontMetrics hfm = g.getFontMetrics();
         String hpText = hero.getHp() + "/" + hero.getMaxHp();
