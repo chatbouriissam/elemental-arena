@@ -11,18 +11,20 @@
 | `arena.factory` | Faction object family & lookup: `FactionFactory`, `FireFactory`, `IceFactory`, `FactionRegistry`. | `arena.composite`, `arena.model` | No |
 | `arena.strategy` | Swappable AI decision algorithms and read-only battle view: `BattleView`, `AIStrategy`, `RandomStrategy`, `TacticalStrategy`. | `arena.composite`, `arena.model` | No |
 | `arena.game` | Rules engine, structured turn outcomes, turn lifecycle, battle log, AI context, and console frontend (`BattleEngine`, `ActionResult`, `ComputerAI`, `ConsoleGame`). | `arena.model`, `arena.composite`, `arena.factory`, `arena.decorator`, `arena.strategy` | No |
-| `arena.ui` | Full-screen Swing/Java2D frontend split into focused classes: `ElementalArenaFrame`, `ArenaCanvas`, `ArenaAnimator`, `ArenaHud`, `ArenaOverlays`, `ArenaInputController`, `HeroRenderer`, `ThemeColors`, `UiState`. | `arena.game`, `arena.strategy`, `arena.factory`, `arena.composite`, `arena.model` | Yes |
+| `arena.ui` | Full-screen Swing/Java2D frontend and synthesized audio split into focused classes: `ElementalArenaFrame`, `ArenaCanvas`, `ArenaAnimator`, `ArenaAudio`, `ArenaHud`, `ArenaOverlays`, `ArenaInputController`, `HeroRenderer`, `ThemeColors`, `UiFonts`, `UiState`. | `arena.game`, `arena.strategy`, `arena.factory`, `arena.composite`, `arena.model` | Yes |
 
 ### Split UI Responsibilities (`arena.ui`)
-- **`ElementalArenaFrame`**: Hosts `ArenaCanvas` inside a maximized `JFrame` (`1280×720` default, `820×520` minimum).
-- **`ArenaCanvas`**: Thin orchestrator running the 16 ms loop timer, world background/ground/heroes, and delegating to helpers.
-- **`ArenaAnimator`**: Ambient embers/snow, burst particles, floating combat numbers, hit flashes, defeat fades, smooth HP interpolation, camera shake, and active attack animation timing.
-- **`ArenaHud`**: Guiding banner, event pill, corner Restart button, and four action cards querying `BattleEngine.isActionAllowed(...)`.
-- **`ArenaOverlays`**: Start screen (faction + Easy/Hard difficulty selection) and Game Over screen (Play Again / Switch Faction).
-- **`ArenaInputController`**: Mouse hover, click hit-testing, Escape cancellation, and cursor updates.
-- **`HeroRenderer`**: Procedural Java2D character sprites, weapon/helm painters indexed by `FactionTheme.key()`, status overlays, shield dome, and overhead HP/status HUD.
+- **`ElementalArenaFrame`**: Hosts `ArenaCanvas` inside a maximized `JFrame` (`1280×720` default, `820×520` minimum) and starts/stops `ArenaAudio` on window open/close.
+- **`ArenaCanvas`**: Thin orchestrator running the 16 ms loop timer, staged match intro (`FIRE vs ICE` + coin toss + `FIGHT!`), staged enemy turns (`0.8 s` banner → `0.5 s` actor ring → `0.8 s` move & target telegraph → attack animation), `1.55 s` post-action hold, caching neutral/battle unified twilight backdrops in `BufferedImage` layers (with soft baked hero-side glows), calling `Toolkit.getDefaultToolkit().sync()` after repaints, and delegating to helpers.
+- **`ArenaAnimator`**: Unified twilight motes, burst particles, floating combat numbers, hit flashes, defeat fades, smooth HP interpolation, camera shake, and active attack animation timing (reuses strokes, alpha composites, unclipped circular wave gradient, and scratch shapes).
+- **`ArenaAudio`**: Synthesizes a 16-second seamlessly looping D-Dorian ambient track via `javax.sound.sampled` on a background daemon thread; gracefully degrades without an audio device and supports smooth mute ramping (`M` key / corner button).
+- **`ArenaHud`**: Match intro coin-toss overlay, guiding banner, plain-English event pill, corner Restart and Mute buttons, and four action cards querying `BattleEngine.isActionAllowed(...)` (caches fonts and strokes by scale).
+- **`ArenaOverlays`**: Start screen (faction + Easy/Hard difficulty selection) and Game Over screen (Play Again / Switch Faction) with cached fonts and strokes.
+- **`ArenaInputController`**: Mouse hover, click hit-testing, `M` mute toggle, click/`Space` pause skipping (blocking non-skip input during enemy turns), Escape cancellation, and cursor updates.
+- **`HeroRenderer`**: Procedural Java2D character sprites, weapon/helm painters indexed by `FactionTheme.key()`, status overlays, shield dome, and overhead HP/status HUD (reuses gradients, fonts, strokes, and hit-flash sprite buffer).
+- **`UiFonts`**: Loads the single bundled OFL `Caveat Brush` font (`/fonts/CaveatBrush-Regular.ttf`) for all text inside the game window so Windows and Linux render identically (with `SansSerif` fallback only if the resource cannot be loaded).
 - **`ThemeColors`**: Converts framework-independent `FactionTheme.Rgb` values into `java.awt.Color`.
-- **`UiState`**: Shared `ScreenMode` and `InputPhase` enums.
+- **`UiState`**: Shared `ScreenMode` and `InputPhase` enums (`INTRO`, `CHOOSE_HERO`, `CHOOSE_POWER`, `CHOOSE_TARGET`, `ENEMY_BANNER`, `ENEMY_ACTOR`, `ENEMY_TELEGRAPH`, `ANIMATING`, `POST_ACTION_HOLD`).
 
 ---
 

@@ -9,7 +9,15 @@ final class UiState {
     }
 
     enum InputPhase {
-        CHOOSE_HERO, CHOOSE_POWER, CHOOSE_TARGET, ANIMATING, ENEMY_TURN
+        INTRO,
+        CHOOSE_HERO,
+        CHOOSE_POWER,
+        CHOOSE_TARGET,
+        ENEMY_BANNER,
+        ENEMY_ACTOR,
+        ENEMY_TELEGRAPH,
+        ANIMATING,
+        POST_ACTION_HOLD
     }
 
     private UiState() {

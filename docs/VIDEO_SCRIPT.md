@@ -13,12 +13,12 @@ Upload the final video to **Google Drive** and set sharing to **"Anyone with the
 - Show the package overview (`model`, `composite`, `factory`, `state`, `decorator`, `strategy`, `game`, `ui`).
 
 ## 0:30 – 1:40 | Live Demo (70 s — Dhia)
-- Launch `java -cp out arena.ui.ElementalArenaFrame`.
-- Show the Start screen (Easy/Hard + Fire/Ice selection) and pick **Hard** + **Fire**.
-- Point out the random starting team banner (`"You move first!"` or `"Enemy moves first!"`).
+- Launch `./build.sh` (or `build.bat` on Windows).
+- Show the Start screen over the **unified twilight backdrop** using the bundled **Caveat Brush (OFL)** font everywhere; note the top-left **Sound (M)** / **M** key mute toggle for the synthesized ambient track.
+- Pick **Hard** + **Fire** and point out the **2.5 s intro**: `FIRE vs ICE` banner → coin toss showing who moves first → `FIGHT!` (click or `Space` skips any timed pause).
 - Equip **Sharp Weapon (+8 ATK)** and **Shield (−8 DMG)** on the same Warrior — show both `EQUIPPED` stamps, shield dome, and blade sparkle.
-- Perform a **Single Attack** to inflict **Burning**: highlight that the popup reports **30** attack damage separately from the **14** burn tick (via `ActionResult`, no log parsing in the UI).
-- Use **Storm (Team Attack)** to hit both living enemies at once and show the **2-turn recharge counter**.
+- Perform a **Single Attack** to inflict **Burning**: highlight that the popup reports **30** attack damage separately from the **14** burn tick (via `ActionResult`, no log parsing in the UI) and stays visible for **`1.55 s`**.
+- Briefly show the **staged enemy turn**: `"Enemy's turn"` (`0.8 s`) → actor highlight ring (`0.5 s`) → move name + target marker (`0.8 s`) → attack animation (`0.78 s` Strike / `0.95 s` Storm).
 - Briefly mention `ConsoleGame` (Easy/Hard, clean `Ctrl+D` exit).
 
 ## 1:40 – 2:25 | Pattern 1: Composite (45 s — Issam)
@@ -57,6 +57,6 @@ Upload the final video to **Google Drive** and set sharing to **"Anyone with the
 - **Trade-off**: Adds a small extra interface (`BattleView`), and `TacticalStrategy`'s heuristics still yield deterministic mirror matches where the first mover wins.
 
 ## 5:25 – 5:50 | Tests, Balance & Conclusion (25 s — Dhia)
-- **Show**: `java -cp out ArenaTest` (**223 passed, 0 failed**, including `ActionResult` separation tests).
+- **Show**: `./build.sh --test` output (**239 passed, 0 failed**, covering `ActionResult` separation and staged intro/enemy-turn/skip-pause timing).
 - **Balance (transparent summary)**: Random start + `BURN = 14` gives **50.99% Fire / 49.01% Ice** across 10,000 seeded `RandomStrategy` matches per starting order (avg **12.10 turns**), though the first mover still wins ~**63–65%** (and **100%** in `TacticalStrategy` mirrors: 7 turns Fire first, 11 turns Ice first).
 - **Close**: Thank the professor and invite questions.
