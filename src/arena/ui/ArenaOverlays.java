@@ -125,11 +125,12 @@ class ArenaOverlays {
         drawDifficultyButton(g, easyBtn, "Easy", isEasy, hoveredButtonId == 6, scale);
         drawDifficultyButton(g, hardBtn, "Hard", isHard, hoveredButtonId == 7, scale);
 
-        // Two bold faction choice buttons clamped inside window bounds.
+        // Two bold faction choice buttons positioned clearly below the difficulty row and clamped inside bounds.
         double gap = Math.max(18, 36 * scale);
         double bw = Math.min(250 * scale, (w - margin * 2 - gap) / 2.0);
         double bh = Math.max(58, 74 * scale);
-        double by = Math.min(h - bh - margin, Math.max(diffY + diffH + 22 * scale, h * 0.65));
+        double belowDiffGap = 98 * scale;
+        double by = Math.min(h - bh - margin, diffY + diffH + belowDiffGap);
         startIceBtn = new RoundRectangle2D.Double(w / 2.0 - bw - gap / 2, by, bw, bh, 22 * scale, 22 * scale);
         startFireBtn = new RoundRectangle2D.Double(w / 2.0 + gap / 2, by, bw, bh, 22 * scale, 22 * scale);
 
